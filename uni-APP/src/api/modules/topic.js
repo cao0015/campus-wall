@@ -17,6 +17,8 @@ export default (http) => ({
    */
   getHot: (limit = 10) => http.get('/api/topics/hot', { limit }),
 
+  getHotPosts: (params = {}) => http.get('/api/topics/hot/posts', params),
+
   /**
    * 获取趋势话题
    * @param {Number} limit 返回数量，默认10

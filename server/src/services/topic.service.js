@@ -232,6 +232,26 @@ class TopicService {
     return await topicRepository.findHotTopics(limit);
   }
 
+  async getHotTopicPosts({ page = 1, pageSize = 10 } = {}, userId = null) {
+    // Discover uses the same six hot topics selected by the existing topic list.
+    const hotTopics = await this.getHotTopics(6);
+    const topicIds = hotTopics.map(topic => topic.id);
+
+    if (!topicIds.length) {
+      return { list: [], pagination: { page, pageSize, total: 0 } };
+    }
+
+    const postService = require('./post.service');
+    return postService.getPosts({
+      page,
+      pageSize,
+      topicIds,
+      status: 'published',
+      orderBy: 'latest',
+      includeDetails: true
+    }, userId);
+  }
+
   /**
    * 设置话题热门状态
    * @param {Number} id 话题ID

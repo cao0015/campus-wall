@@ -103,7 +103,7 @@ The platform supports **multi-platform deployment**:
 **🔍 Discovery & Search**
 - Global search (posts/users/topics)
 - Search history
-- Discover page: trending topics only
+- Discover page: post cards from hot topics
 - Recommended posts
 - Homepage carousel
 

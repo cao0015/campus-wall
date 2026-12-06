@@ -170,6 +170,22 @@ class TopicController {
     }
   }
 
+  async getHotTopicPosts(req, res, next) {
+    try {
+      const { page, pageSize } = req.query;
+      const result = await topicService.getHotTopicPosts({ page, pageSize }, req.user?.id);
+
+      res.status(StatusCodes.OK).json(ResponseUtil.page(
+        result.list,
+        result.pagination.page,
+        result.pagination.pageSize,
+        result.pagination.total
+      ));
+    } catch (error) {
+      next(error);
+    }
+  }
+
   /**
    * 设置话题热门状态
    * @param {Object} req 请求对象
@@ -303,4 +319,4 @@ class TopicController {
   }
 }
 
-module.exports = new TopicController(); 
+module.exports = new TopicController();

@@ -208,6 +208,30 @@ router.get('/hot',
 );
 /**
  * @swagger
+ * /api/topics/hot/posts:
+ *   get:
+ *     summary: 获取热门话题关联的帖子
+ *     tags: [Topics]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: pageSize
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: 按发布时间倒序排列的帖子列表
+ */
+router.get('/hot/posts',
+  AuthMiddleware.optionalAuthenticate(),
+  Validator.validateQuery(Validator.paginationSchema()),
+  topicController.getHotTopicPosts
+);
+/**
+ * @swagger
  * /api/topics/trending:
  *   get:
  *     summary: 获取趋势话题

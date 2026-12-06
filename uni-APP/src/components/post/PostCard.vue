@@ -21,7 +21,7 @@
         </view>
         
         <!-- 右侧操作区域 -->
-        <view class="post-card__user-actions">
+        <view v-if="showMoreActions" class="post-card__user-actions">
           <view class="post-card__more" @tap.stop="onMoreClick">
             <app-icon name="more" color="#666"></app-icon>
           </view>
@@ -142,6 +142,10 @@ export default {
     compact: {
       type: Boolean,
       default: false
+    },
+    showMoreActions: {
+      type: Boolean,
+      default: true
     }
   },
   
@@ -281,7 +285,7 @@ export default {
 
     // 分享操作
     onShareClick() {
-      uni.showShareMenu({
+      uni.showShareMenu?.({
         withShareTicket: true,
         menus: ['shareAppMessage', 'shareTimeline']
       });

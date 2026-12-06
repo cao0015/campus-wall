@@ -168,6 +168,7 @@ class PostRepository {
       userId,
       categoryId,
       topicId,
+      topicIds,
       keyword,
       status = 'published',
       orderBy = 'createdAt',
@@ -268,6 +269,11 @@ class PostRepository {
           )`), 'DESC'],
         ['created_at', 'DESC']
       ];
+    } else if (orderBy === 'latest') {
+      queryOptions.order = [
+        ['created_at', 'DESC'],
+        ['id', 'DESC']
+      ];
     } else if (orderBy === 'createdAt') {
       queryOptions.order = [
         ['is_top', 'DESC'],
@@ -313,15 +319,16 @@ class PostRepository {
       });
     }
     
-    // 话题过滤
-    if (topicId) {
-      queryOptions.include.push({
-        model: Topic,
-        as: 'topicFilter',
-        attributes: [],
-        through: { attributes: [] },
-        where: { id: topicId }
-      });
+    // Match posts through the existing join table without multiplying rows or
+    // truncating their other topics before pagination.
+    const filteredTopicIds = topicIds ?? (topicId ? [topicId] : null);
+    if (filteredTopicIds) {
+      const escapedIds = filteredTopicIds.map(id => sequelize.escape(id));
+      where.id = {
+        [Op.in]: escapedIds.length
+          ? sequelize.literal(`(SELECT post_id FROM post_topics WHERE topic_id IN (${escapedIds.join(', ')}))`)
+          : []
+      };
     }
     
     // 位置过滤（附近的帖子）
