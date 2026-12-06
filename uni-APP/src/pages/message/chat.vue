@@ -1075,10 +1075,13 @@ export default {
   flex-direction: column;
   background-color: #f5f7fa;
   overflow: hidden; /* 禁用页面级滚动 */
-  
+
+  // WeChat uses the global reset because WXSS rejects the universal selector.
+  /* #ifndef MP-WEIXIN */
   * {
     box-sizing: border-box;
   }
+  /* #endif */
 }
 
 .chat-header {

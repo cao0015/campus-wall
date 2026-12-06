@@ -48,7 +48,14 @@ export const getConfig = () => {
 // 获取用户自定义服务器
 export const getUserServer = () => {
   try {
-    return uni.getStorageSync('user_server_url') || '';
+    const savedServer = uni.getStorageSync('user_server_url');
+    if (savedServer) return savedServer;
+    // #ifdef MP-WEIXIN
+    if (ENV === 'development' && uni.getSystemInfoSync().platform === 'devtools') {
+      return SERVER_CONFIG.development.serverUrls[0];
+    }
+    // #endif
+    return '';
   } catch (error) {
     console.error('获取用户自定义服务器失败:', error);
     return '';
@@ -125,4 +132,4 @@ export default {
   getAllServers,
   getTimeout,
   getHealthCheckPath
-}; 
+};

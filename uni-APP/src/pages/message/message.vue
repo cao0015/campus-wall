@@ -977,10 +977,12 @@ export default {
 @import '@/styles/variables.scss';
 @import '@/styles/mixins.scss';
 
+/* #ifndef MP-WEIXIN */
 /* 全局解决 passive event listener 问题 */
 * {
   touch-action: manipulation;
 }
+/* #endif */
 
 .message-page {
     height: 100%;

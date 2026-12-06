@@ -343,9 +343,11 @@ export default {
         params = {
           page: this.page,
           pageSize: this.pageSize,
-          categoryId: this.activeCategory !== 'all' ? this.activeCategory : undefined,
           sort: 'latest' // 全部标签显示最新内容
         };
+        if (this.activeCategory !== 'all') {
+          params.categoryId = this.activeCategory;
+        }
       }
 
 
