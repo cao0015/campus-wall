@@ -23,7 +23,6 @@
 | [审核用户](#审核用户) | PUT | `/users/:id/audit` | 审核用户注册 |
 | [禁用用户](#禁用用户) | PUT | `/users/:id/disable` | 禁用用户账号 |
 | [启用用户](#启用用户) | PUT | `/users/:id/enable` | 启用用户账号 |
-| [获取用户徽章](#获取用户徽章) | GET | `/users/:userId/badges` | 获取用户徽章列表 |
 | [获取拒绝记录](#获取拒绝记录) | GET | `/users/rejection-logs` | 获取用户注册拒绝记录 |
 
 ---
@@ -50,7 +49,6 @@ Authorization: Bearer <token>
 | query | string | 否 | 搜索关键词 (用户名/昵称/手机号/邮箱) |
 | role | string | 否 | 角色筛选 (student/teacher/admin) |
 | status | string | 否 | 状态筛选 (active/disabled/pending) |
-| includeBadges | boolean | 否 | 是否包含用户徽章 |
 
 ### 响应示例
 
@@ -75,15 +73,6 @@ Authorization: Bearer <token>
         "status": "active",
         "is_disabled": false,
         "post_count": 10,
-        "follower_count": 50,
-        "following_count": 30,
-        "badges": [
-          {
-            "id": "uuid",
-            "name": "活跃用户",
-            "color": "#FF6B6B"
-          }
-        ],
         "created_at": "2024-01-01T00:00:00.000Z",
         "last_login_at": "2024-01-30T10:00:00.000Z"
       }
@@ -234,17 +223,13 @@ Authorization: Bearer <token>
         "anonymousMode": false,
         "allowSearch": true,
         "showLocation": true,
-        "allowFollow": true,
-        "allowComment": true,
-        "allowMessage": true
+        "allowComment": true
       }
     },
     "statistics": {
       "post_count": 10,
       "comment_count": 50,
-      "like_count": 100,
-      "follower_count": 50,
-      "following_count": 30
+      "like_count": 100
     },
     "created_at": "2024-01-01T00:00:00.000Z",
     "updated_at": "2024-01-30T10:00:00.000Z",
@@ -521,50 +506,6 @@ Authorization: Bearer <token>
 | 错误码 | 说明 |
 |--------|------|
 | 200 | 用户不存在 |
-
----
-
-## 获取用户徽章
-
-👑 需要管理员权限
-
-获取指定用户的徽章列表。
-
-### 请求
-
-```http
-GET /api/admin/users/:userId/badges
-Authorization: Bearer <token>
-```
-
-### 路径参数
-
-| 参数 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| userId | string | 是 | 用户 ID (UUID) |
-
-### 响应示例
-
-```json
-{
-  "success": true,
-  "code": 0,
-  "msg": "成功",
-  "data": [
-    {
-      "id": "uuid",
-      "badge_id": "uuid",
-      "name": "活跃用户",
-      "description": "连续 7 天登录",
-      "color": "#FF6B6B",
-      "type": "achievement",
-      "rarity": "common",
-      "is_visible": true,
-      "granted_at": "2024-01-15T00:00:00.000Z"
-    }
-  ]
-}
-```
 
 ---
 

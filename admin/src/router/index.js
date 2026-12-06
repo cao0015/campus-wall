@@ -154,21 +154,9 @@ const routes = [
             name: 'TagManagement',
             component: () => import('@/views/tag/TagManagement.vue'),
             meta: { title: '标签管理' }
-          },
-          {
-            path: 'badges',
-            name: 'BadgeManagement',
-            component: () => import('@/views/badge/BadgeManagement.vue'),
-            meta: { title: '徽章管理' }
           }
         ]
       },
-      // {
-      //   path: 'collection',
-      //   name: 'Collection',
-      //   component: () => import('@/views/collection/CollectionManagement.vue'),
-      //   meta: { title: '收藏夹管理', icon: 'star' }
-      // },
       {
         path: 'emoji',
         name: 'Emoji',
@@ -193,7 +181,7 @@ const routes = [
         path: 'message',
         name: 'Message',
         component: () => import('@/views/message/MessageManagement.vue'),
-        meta: { title: '消息系统', icon: 'message' }
+        meta: { title: '系统通知', icon: 'message' }
       },
       {
         path: 'category',
@@ -251,4 +239,4 @@ router.beforeEach((to, from, next) => {
   }
 });
 
-export default router; 
+export default router;

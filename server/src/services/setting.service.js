@@ -2,6 +2,14 @@ const settingRepository = require('../repositories/setting.repository');
 const topicService = require('./topic.service');
 const logger = require('../../config/logger');
 
+const RETIRED_MESSAGE_SETTINGS = new Set([
+  'enablePrivateMessage',
+  'private_message_enabled',
+  'private_message_content_max_length',
+  'private_message_rate_limit_per_minute',
+  'readDelaySeconds'
+]);
+
 /**
  * 系统设置服务层
  * 处理系统设置相关的业务逻辑
@@ -17,6 +25,7 @@ class SettingService {
     // 转换为键值对格式
     const settingsObj = {};
     settings.forEach(setting => {
+      if (RETIRED_MESSAGE_SETTINGS.has(setting.key)) return;
       let value = setting.value;
       
       // 根据类型转换值
@@ -67,7 +76,7 @@ class SettingService {
 
     // 批量更新系统设置
     for (const key in settings) {
-      if (Object.hasOwnProperty.call(settings, key)) {
+      if (Object.hasOwn(settings, key) && !RETIRED_MESSAGE_SETTINGS.has(key)) {
         const value = settings[key];
 
         // 处理不同类型的设置值

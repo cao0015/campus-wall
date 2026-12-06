@@ -50,10 +50,6 @@
           <switch :checked="settings.notifications.comment" @change="toggleSetting('notifications.comment')" color="#2b85e4" />
         </view>
         
-        <view class="settings-item">
-          <text class="item-label">关注通知</text>
-          <switch :checked="settings.notifications.follow" @change="toggleSetting('notifications.follow')" color="#2b85e4" />
-        </view>
       </view>
       
       <!-- 应用设置 -->
@@ -107,6 +103,8 @@
 </template>
 
 <script>
+import { useUserStore } from '@/stores';
+
 export default {
   data() {
     return {
@@ -115,7 +113,6 @@ export default {
           message: true,
           like: true,
           comment: true,
-          follow: true
         },
         app: {
           darkMode: false,
@@ -144,7 +141,14 @@ export default {
       try {
         const savedSettings = uni.getStorageSync('user_settings');
         if (savedSettings) {
-          this.settings = JSON.parse(savedSettings);
+          const parsed = JSON.parse(savedSettings);
+          for (const section of Object.keys(this.settings)) {
+            for (const key of Object.keys(this.settings[section])) {
+              const value = parsed?.[section]?.[key];
+              if (typeof value === 'boolean') this.settings[section][key] = value;
+            }
+          }
+          this.saveSettings();
         }
       } catch (error) {
         console.error('加载用户设置失败:', error);
@@ -314,9 +318,7 @@ export default {
         content: '确定要退出登录吗？',
         success: (res) => {
           if (res.confirm) {
-            // 清除token和用户信息
-            uni.removeStorageSync('token');
-            uni.removeStorageSync('userInfo');
+            useUserStore().logout();
             
             // 返回登录页
             uni.reLaunch({
@@ -424,4 +426,4 @@ export default {
   @include center;
   margin: 60rpx auto;
 }
-</style> 
+</style>

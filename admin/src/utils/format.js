@@ -1,3 +1,5 @@
+import { SERVER_BASE_URL } from '@/config';
+
 /**
  * 日期格式化函数
  * @param {Date|string|number} date 需要格式化的日期
@@ -126,14 +128,14 @@ export function formatId(id) {
 /**
  * 格式化图片URL，确保返回完整的绝对URL
  * @param {string} imageUrl 图片URL
- * @param {string} serverBaseUrl 服务器基础URL，默认为 'http://localhost:3000'
+ * @param {string} serverBaseUrl 服务器基础URL，默认使用应用配置
  * @returns {string} 完整的图片URL
  */
-export function formatImageUrl(imageUrl, serverBaseUrl = 'http://localhost:3000') {
-  if (!imageUrl) return '';
+export function formatImageUrl(imageUrl, serverBaseUrl = SERVER_BASE_URL) {
+  if (typeof imageUrl !== 'string' || !imageUrl.trim()) return '';
 
   // 如果已经是完整URL，直接返回
-  if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+  if (/^(https?:\/\/|\/\/|data:|blob:)/i.test(imageUrl)) {
     return imageUrl;
   }
 

@@ -1,12 +1,12 @@
 const { redisClient } = require('../utils');
 const logger = require('../../config/logger');
-const { Like, Favorite, Follow } = require('../models');
+const { Like, Favorite } = require('../models');
 const { Op } = require('sequelize');
 const cacheConfig = require('../../config/cache');
 
 /**
  * 用户状态缓存服务
- * 使用Redis缓存用户的点赞、收藏状态和关注状态，减少数据库查询压力
+ * 使用Redis缓存用户的点赞、收藏状态，减少数据库查询压力
  */
 class StatusCacheService {
   constructor() {
@@ -17,10 +17,6 @@ class StatusCacheService {
     // Write-Back策略相关键名
     this.PENDING_OPERATIONS_KEY = 'user_status:pending_operations';
     this.FLUSH_LOCK_KEY = 'user_status:flush_lock';
-    
-    // 统计数据缓存键名
-    this.COUNT_CACHE_PREFIX = 'user_status:counts:';
-    this.COUNT_CACHE_TTL = cacheConfig.getTTL('USER_COUNT', cacheConfig.USER_STATUS.COUNT_TTL);
     
     // 启动定时写回任务
     this.startFlushTimer();
@@ -38,13 +34,6 @@ class StatusCacheService {
    */
   getFavoritesCacheKey(userId) {
     return `${this.CACHE_PREFIX}favorites:${userId}`;
-  }
-
-  /**
-   * 获取用户关注状态缓存key
-   */
-  getFollowingsCacheKey(userId) {
-    return `${this.CACHE_PREFIX}followings:${userId}`;
   }
 
   /**
@@ -387,154 +376,6 @@ class StatusCacheService {
   }
 
   /**
-   * 检查用户是否关注了其他用户
-   * @param {String} userId 当前用户ID
-   * @param {String|Array} targetUserIds 目标用户ID或ID数组
-   * @returns {Promise<Boolean|Object>} 单个ID返回布尔值，多个ID返回对象映射
-   */
-  async isFollowing(userId, targetUserIds) {
-    if (!userId) return Array.isArray(targetUserIds) ? {} : false;
-
-    const cacheKey = this.getFollowingsCacheKey(userId);
-    
-    try {
-      // 检查缓存是否存在
-      const exists = await redisClient.exists(cacheKey);
-      if (!exists) {
-        await this.loadUserFollowingsToCache(userId);
-      }
-
-      if (Array.isArray(targetUserIds)) {
-        // 批量查询
-        return await this._batchSismember(cacheKey, targetUserIds);
-      } else {
-        // 单个查询
-        const result = await this._batchSismember(cacheKey, [targetUserIds]);
-        return result[targetUserIds] ?? false;
-      }
-    } catch (error) {
-      logger.error('获取关注状态失败:', error);
-      // 降级到数据库查询
-      return await this.getFollowingsFromDB(userId, targetUserIds);
-    }
-  }
-
-  /**
-   * 添加关注状态到缓存
-   * @param {String} userId 当前用户ID
-   * @param {String} targetUserId 被关注用户ID
-   */
-  async addFollowing(userId, targetUserId) {
-    if (!userId || !targetUserId) return;
-
-    try {
-      const cacheKey = this.getFollowingsCacheKey(userId);
-      const dirtyKey = this.getDirtyKey('followings', userId);
-
-      // 添加到缓存
-      await redisClient.sadd(cacheKey, targetUserId);
-      await redisClient.expire(cacheKey, this.CACHE_TTL);
-
-      // 标记为脏数据
-      await redisClient.setex(dirtyKey, this.CACHE_TTL, Date.now().toString());
-      
-      logger.info(`缓存关注状态: 用户${userId} 关注用户${targetUserId}`);
-    } catch (error) {
-      logger.error('缓存关注状态失败:', error);
-    }
-  }
-
-  /**
-   * 移除关注状态从缓存
-   * @param {String} userId 当前用户ID
-   * @param {String} targetUserId 被取消关注用户ID
-   */
-  async removeFollowing(userId, targetUserId) {
-    if (!userId || !targetUserId) return;
-
-    try {
-      const cacheKey = this.getFollowingsCacheKey(userId);
-      const dirtyKey = this.getDirtyKey('followings', userId);
-
-      // 从缓存移除
-      await redisClient.srem(cacheKey, targetUserId);
-
-      // 标记为脏数据
-      await redisClient.setex(dirtyKey, this.CACHE_TTL, Date.now().toString());
-      
-      logger.info(`缓存取消关注: 用户${userId} 取消关注用户${targetUserId}`);
-    } catch (error) {
-      logger.error('缓存取消关注失败:', error);
-    }
-  }
-
-  /**
-   * 从数据库加载用户关注状态到缓存
-   * @param {String} userId 用户ID
-   */
-  async loadUserFollowingsToCache(userId) {
-    try {
-      const followings = await Follow.findAll({
-        where: { 
-          follower_id: userId,
-          deleted_at: null  // 🔧 只加载未删除的关注
-        },
-        attributes: ['following_id'],
-        raw: true
-      });
-
-      const cacheKey = this.getFollowingsCacheKey(userId);
-      
-      if (followings.length > 0) {
-        const userIds = followings.map(follow => follow.following_id);
-        await redisClient.sadd(cacheKey, ...userIds);
-      } else {
-        // 即使没有数据也要设置一个空集合，避免重复查询数据库
-        await redisClient.sadd(cacheKey, '__PLACEHOLDER__');
-        await redisClient.srem(cacheKey, '__PLACEHOLDER__');
-      }
-      
-      await redisClient.expire(cacheKey, this.CACHE_TTL);
-      
-      logger.info(`加载用户关注状态到缓存: 用户${userId}, ${followings.length}个关注`);
-    } catch (error) {
-      logger.error('加载用户关注状态失败:', error);
-    }
-  }
-
-  /**
-   * 降级方案：直接从数据库查询关注状态
-   * @param {String} userId 用户ID
-   * @param {String|Array} targetUserIds 目标用户ID
-   */
-  async getFollowingsFromDB(userId, targetUserIds) {
-    try {
-      const followings = await Follow.findAll({
-        where: {
-          follower_id: userId,
-          following_id: Array.isArray(targetUserIds) ? { [Op.in]: targetUserIds } : targetUserIds
-        },
-        attributes: ['following_id'],
-        raw: true
-      });
-
-      if (Array.isArray(targetUserIds)) {
-        const followingSet = new Set(followings.map(follow => follow.following_id));
-        const result = {};
-        targetUserIds.forEach(id => {
-          result[id] = followingSet.has(id);
-        });
-        return result;
-      } else {
-        return followings.length > 0;
-      }
-    } catch (error) {
-      logger.error('数据库查询关注状态失败:', error);
-      return Array.isArray(targetUserIds) ? {} : false;
-    }
-  }
-
-  /**
    * 清除用户所有状态缓存
    * @param {String} userId 用户ID
    */
@@ -542,13 +383,10 @@ class StatusCacheService {
     try {
       const likeKey = this.getLikesCacheKey(userId);
       const favoriteKey = this.getFavoritesCacheKey(userId);
-      const followingKey = this.getFollowingsCacheKey(userId);
 
       await Promise.all([
         redisClient.del(likeKey),
-        redisClient.del(favoriteKey),
-        redisClient.del(followingKey),
-        this.clearUserCounts(userId)   // 统计数据缓存
+        redisClient.del(favoriteKey)
       ]);
 
       logger.info(`清除用户状态缓存: ${userId}`);
@@ -566,7 +404,7 @@ class StatusCacheService {
     // 每5秒执行一次批量写回
     setInterval(async () => {
       await this.flushPendingOperations();
-    }, this.CACHE_TTL * 1000);
+    }, this.CACHE_TTL * 1000).unref();
     
     logger.info(`Write-Back定时任务已启动，间隔${this.CACHE_TTL}秒`);
   }
@@ -611,11 +449,6 @@ class StatusCacheService {
       // 按类型分组处理
       const groupedOps = this.groupOperationsByType(operations);
       
-      // 批量处理关注操作
-      if (groupedOps.follow.length > 0) {
-        await this.flushFollowOperations(groupedOps.follow);
-      }
-      
       // 批量处理点赞操作
       if (groupedOps.like.length > 0) {
         await this.flushLikeOperations(groupedOps.like);
@@ -628,7 +461,7 @@ class StatusCacheService {
 
       // 注意：队列已在getAllPendingOperations()中通过MULTI/EXEC原子清空，无需再次删除
       
-      logger.info(`批量写回完成: 关注${groupedOps.follow.length}个, 点赞${groupedOps.like.length}个, 收藏${groupedOps.favorite.length}个`);
+      logger.info(`批量写回完成: 点赞${groupedOps.like.length}个, 收藏${groupedOps.favorite.length}个`);
 
     } catch (error) {
       logger.error('批量写回失败:', error);
@@ -695,51 +528,17 @@ class StatusCacheService {
    */
   groupOperationsByType(operations) {
     const groups = {
-      follow: [],
       like: [],
       favorite: []
     };
 
     operations.forEach(op => {
-      if (groups[op.type]) {
+      if (Object.hasOwn(groups, op.type)) {
         groups[op.type].push(op);
       }
     });
 
     return groups;
-  }
-
-  /**
-   * 批量处理关注操作
-   */
-  async flushFollowOperations(operations) {
-    const Follow = require('../models').Follow;
-    
-    for (const op of operations) {
-      try {
-        if (op.action === 'follow') {
-          await Follow.findOrCreate({
-            where: {
-              follower_id: op.userId,
-              following_id: op.targetId
-            },
-            defaults: {
-              follower_id: op.userId,
-              following_id: op.targetId
-            }
-          });
-        } else if (op.action === 'unfollow') {
-          await Follow.destroy({
-            where: {
-              follower_id: op.userId,
-              following_id: op.targetId
-            }
-          });
-        }
-      } catch (error) {
-        logger.error(`处理关注操作失败 ${op.userId}->${op.targetId}:`, error);
-      }
-    }
   }
 
   /**
@@ -859,185 +658,7 @@ class StatusCacheService {
     }
   }
 
-  // ========== 统计数据缓存管理 ==========
 
-  /**
-   * 获取用户统计数据缓存键
-   */
-  getUserCountsCacheKey(userId) {
-    return `${this.COUNT_CACHE_PREFIX}${userId}`;
-  }
-
-  /**
-   * 获取用户统计数据（优先缓存）
-   */
-  async getUserCounts(userId) {
-    const cacheKey = this.getUserCountsCacheKey(userId);
-    
-    try {
-      // 尝试从缓存获取
-      const cached = await redisClient.get(cacheKey);
-      if (cached) {
-        logger.debug(`从缓存获取用户统计数据: ${userId}`);
-        return cached;
-      }
-    } catch (error) {
-      logger.warn('获取统计数据缓存失败:', error);
-    }
-    
-    // 缓存未命中，从数据库加载
-    return await this.loadUserCountsToCache(userId);
-  }
-
-  /**
-   * 从数据库加载用户统计数据到缓存
-   */
-  async loadUserCountsToCache(userId) {
-    try {
-      const followRepository = require('../repositories/follow.repository');
-      
-      // 从数据库获取统计数据
-      const [followingCount, followerCount] = await Promise.all([
-        followRepository.countFollowings(userId),
-        followRepository.countFollowers(userId)
-      ]);
-      
-      const counts = {
-        following_count: followingCount,
-        follower_count: followerCount,
-        updated_at: Date.now()
-      };
-      
-      // 缓存统计数据
-      const cacheKey = this.getUserCountsCacheKey(userId);
-      await redisClient.set(cacheKey, counts, this.COUNT_CACHE_TTL);
-      
-      logger.info(`加载用户统计数据到缓存: 用户${userId}, 关注${followingCount}个, 粉丝${followerCount}个`);
-      return counts;
-    } catch (error) {
-      logger.error(`加载用户统计数据失败: ${userId}`, error);
-      // 返回默认值
-      return {
-        following_count: 0,
-        follower_count: 0,
-        updated_at: Date.now()
-      };
-    }
-  }
-
-  /**
-   * 更新用户关注数量缓存
-   */
-  async updateFollowingCount(userId, delta) {
-    const cacheKey = this.getUserCountsCacheKey(userId);
-    
-    try {
-      // 使用Lua脚本实现原子读-改-写，避免并发竞态条件
-      const luaScript = `
-        local key = KEYS[1]
-        local field = ARGV[1]
-        local delta = tonumber(ARGV[2])
-        local ttl = tonumber(ARGV[3])
-        
-        local data = redis.call('GET', key)
-        if not data then
-          return nil
-        end
-        
-        local counts = cjson.decode(data)
-        counts[field] = math.max(0, (counts[field] or 0) + delta)
-        counts['updated_at'] = tonumber(ARGV[4])
-        
-        local encoded = cjson.encode(counts)
-        redis.call('SET', key, encoded, 'EX', ttl)
-        return counts[field]
-      `;
-      
-      const client = redisClient.getClient();
-      const prefixedKey = (client.options.keyPrefix || '') + cacheKey;
-      const result = await client.eval(luaScript, 1, prefixedKey, 'following_count', delta, this.COUNT_CACHE_TTL, Date.now());
-      
-      if (result === null) {
-        // 缓存不存在，先加载再更新
-        const counts = await this.loadUserCountsToCache(userId);
-        counts.following_count = Math.max(0, counts.following_count + delta);
-        counts.updated_at = Date.now();
-        await redisClient.set(cacheKey, counts, this.COUNT_CACHE_TTL);
-        logger.debug(`更新用户${userId}关注数量: ${delta > 0 ? '+' : ''}${delta} -> ${counts.following_count}`);
-        return counts.following_count;
-      }
-      
-      logger.debug(`更新用户${userId}关注数量: ${delta > 0 ? '+' : ''}${delta} -> ${result}`);
-      return result;
-    } catch (error) {
-      logger.error(`更新关注数量缓存失败: ${userId}`, error);
-      return null;
-    }
-  }
-
-  /**
-   * 更新用户粉丝数量缓存
-   */
-  async updateFollowerCount(userId, delta) {
-    const cacheKey = this.getUserCountsCacheKey(userId);
-    
-    try {
-      // 使用Lua脚本实现原子读-改-写，避免并发竞态条件
-      const luaScript = `
-        local key = KEYS[1]
-        local field = ARGV[1]
-        local delta = tonumber(ARGV[2])
-        local ttl = tonumber(ARGV[3])
-        
-        local data = redis.call('GET', key)
-        if not data then
-          return nil
-        end
-        
-        local counts = cjson.decode(data)
-        counts[field] = math.max(0, (counts[field] or 0) + delta)
-        counts['updated_at'] = tonumber(ARGV[4])
-        
-        local encoded = cjson.encode(counts)
-        redis.call('SET', key, encoded, 'EX', ttl)
-        return counts[field]
-      `;
-      
-      const client = redisClient.getClient();
-      const prefixedKey = (client.options.keyPrefix || '') + cacheKey;
-      const result = await client.eval(luaScript, 1, prefixedKey, 'follower_count', delta, this.COUNT_CACHE_TTL, Date.now());
-      
-      if (result === null) {
-        // 缓存不存在，先加载再更新
-        const counts = await this.loadUserCountsToCache(userId);
-        counts.follower_count = Math.max(0, counts.follower_count + delta);
-        counts.updated_at = Date.now();
-        await redisClient.set(cacheKey, counts, this.COUNT_CACHE_TTL);
-        logger.debug(`更新用户${userId}粉丝数量: ${delta > 0 ? '+' : ''}${delta} -> ${counts.follower_count}`);
-        return counts.follower_count;
-      }
-      
-      logger.debug(`更新用户${userId}粉丝数量: ${delta > 0 ? '+' : ''}${delta} -> ${result}`);
-      return result;
-    } catch (error) {
-      logger.error(`更新粉丝数量缓存失败: ${userId}`, error);
-      return null;
-    }
-  }
-
-  /**
-   * 清除用户统计数据缓存
-   */
-  async clearUserCounts(userId) {
-    const cacheKey = this.getUserCountsCacheKey(userId);
-    
-    try {
-      await redisClient.del(cacheKey);
-      logger.debug(`清除用户统计数据缓存: ${userId}`);
-    } catch (error) {
-      logger.error(`清除统计数据缓存失败: ${userId}`, error);
-    }
-  }
 }
 
 module.exports = new StatusCacheService();

@@ -1,4 +1,4 @@
-const { Post, Comment, Favorite, Follow, Like } = require('../models');
+const { Post, Comment, Favorite, Like } = require('../models');
 const logger = require('../../config/logger');
 const PublishLimitMiddleware = require('../middlewares/publish-limit.middleware');
 
@@ -19,9 +19,7 @@ class UserStatsService {
         postCount,
         commentCount,
         likeCount,
-        favoriteCount,
-        followCount,
-        fansCount
+        favoriteCount
       ] = await Promise.all([
         // 用户发布的帖子数
         Post.count({
@@ -42,14 +40,6 @@ class UserStatsService {
         // 用户的收藏数
         Favorite.count({
           where: { user_id: userId }
-        }),
-        // 用户关注的人数
-        Follow.count({
-          where: { follower_id: userId }
-        }),
-        // 关注用户的人数（粉丝数）
-        Follow.count({
-          where: { following_id: userId }
         })
       ]);
 
@@ -57,9 +47,7 @@ class UserStatsService {
         postCount: postCount || 0,
         commentCount: commentCount || 0,
         likeCount: likeCount || 0,
-        favoriteCount: favoriteCount || 0,
-        followCount: followCount || 0,
-        fansCount: fansCount || 0
+        favoriteCount: favoriteCount || 0
       };
     } catch (error) {
       logger.error('获取用户统计数据失败:', error);
@@ -68,9 +56,7 @@ class UserStatsService {
         postCount: 0,
         commentCount: 0,
         likeCount: 0,
-        favoriteCount: 0,
-        followCount: 0,
-        fansCount: 0
+        favoriteCount: 0
       };
     }
   }

@@ -1,5 +1,6 @@
 <template>
   <view class="splash-container">
+    <image class="splash-background" src="/static/images/splash/splash.png" mode="aspectFill" aria-hidden="true" />
     <view class="splash-content">
       <!-- 应用Logo -->
       <image class="app-logo" src="/static/images/icon/app-icon.png" mode="aspectFit"></image>
@@ -37,10 +38,7 @@ export default {
 .splash-container {
   width: 100vw;
   height: 100vh;
-  background-image: url('/static/images/splash/splash.png');
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
+  background-color: #223755;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -56,6 +54,13 @@ export default {
     background: rgba(0, 0, 0, 0.3);
     z-index: 1;
   }
+}
+
+.splash-background {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
 .splash-content {

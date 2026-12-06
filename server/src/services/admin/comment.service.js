@@ -192,7 +192,7 @@ class AdminCommentService {
       });
 
       if (!comment) {
-        throw new AppError('评论不存在', StatusCodes.NOT_FOUND);
+        throw ErrorMiddleware.createError('评论不存在', StatusCodes.NOT_FOUND, errorCodes.COMMENT_NOT_EXIST);
       }
 
       // 格式化返回数据
@@ -225,7 +225,7 @@ class AdminCommentService {
       const comment = await Comment.findByPk(commentId, { paranoid: false });
 
       if (!comment) {
-        throw new AppError('评论不存在', StatusCodes.NOT_FOUND);
+        throw ErrorMiddleware.createError('评论不存在', StatusCodes.NOT_FOUND, errorCodes.COMMENT_NOT_EXIST);
       }
 
       // 构建更新数据
@@ -263,7 +263,7 @@ class AdminCommentService {
       const comment = await Comment.findByPk(commentId);
 
       if (!comment) {
-        throw new AppError('评论不存在', StatusCodes.NOT_FOUND);
+        throw ErrorMiddleware.createError('评论不存在', StatusCodes.NOT_FOUND, errorCodes.COMMENT_NOT_EXIST);
       }
 
       // 软删除评论

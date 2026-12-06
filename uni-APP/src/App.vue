@@ -1,8 +1,7 @@
 <script>
 import appConfig from './config';
 import configUpdateManager from '@/utils/configUpdateManager';
-import { useFollowStore } from './stores/followStore';
-import { useMessageStore } from '@/stores';
+import { useMessageStore, useUserStore } from '@/stores';
 
 export default {
   globalData: {
@@ -17,6 +16,9 @@ export default {
     this.globalData.$api = this.$api;
     // 将配置保存到globalData中
     this.globalData.serverConfig = appConfig;
+    uni.$on('userLoggedIn', () => this.initMessageStore());
+    uni.$on('userSessionExpired', () => useUserStore().logout());
+    uni.$on('userLoggedOut', () => useMessageStore().reset());
     
     // 初始化
     this.initApp();
@@ -50,6 +52,10 @@ export default {
       }
     }, 1000); // 延迟1秒检查
   },
+  onPageNotFound() {
+    // 旧版分享链接指向已停用的页面时，回到首页。
+    uni.switchTab({ url: '/pages/index/home' });
+  },
   onHide: function () {
 
   },
@@ -68,8 +74,6 @@ export default {
       // 初始化服务器设置
       this.initServerConfig();
 
-      // 初始化关注状态管理
-      this.initFollowStore();
 
       // 初始化消息状态管理
       this.initMessageStore();
@@ -96,30 +100,6 @@ export default {
       }
     },
 
-    // 初始化关注状态管理
-    async initFollowStore() {
-      try {
-        // 检查用户是否已登录
-        const token = uni.getStorageSync('token');
-        if (!token) {
-
-          return;
-        }
-        
-        const followStore = useFollowStore();
-        
-        // 检查是否需要初始化
-        if (!followStore.isInitialized) {
-
-          await followStore.initializeFollowData();
-
-        } else {
-
-        }
-      } catch (error) {
-        console.error('初始化关注状态失败:', error);
-      }
-    },
 
     // 初始化消息状态管理
     async initMessageStore() {
@@ -133,14 +113,7 @@ export default {
 
         const messageStore = useMessageStore();
         
-        // 获取未读消息数量
-        await messageStore.fetchUnreadCount();
-        
-        // 初始化WebSocket连接
-        setTimeout(async () => {
-          await messageStore.initWebSocket();
-
-        }, 2000); // 延迟2秒连接WebSocket，确保应用完全启动
+        await Promise.all([messageStore.fetchUnreadCount(), messageStore.initWebSocket()]);
         
       } catch (error) {
         console.error('初始化消息状态失败:', error);

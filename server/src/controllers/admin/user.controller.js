@@ -23,8 +23,7 @@ class AdminUserController {
         limit = 10,
         query = '',
         role = '',
-        status = '',
-        includeBadges = false
+        status = ''
       } = req.query;
 
       logger.info('Admin get user list request:', {
@@ -33,7 +32,6 @@ class AdminUserController {
         query,
         role,
         status,
-        includeBadges,
         adminId: req.user.id
       });
 
@@ -43,8 +41,7 @@ class AdminUserController {
         pageSize: parseInt(limit, 10),
         keyword: query,
         role,
-        status,
-        includeBadges: includeBadges === 'true'
+        status
       };
 
       const result = await userService.findUsers(options);
@@ -56,13 +53,6 @@ class AdminUserController {
         page: result.pagination.page,
         limit: result.pagination.pageSize
       };
-
-      // 对于包含动态徽章数据的响应，设置较短的缓存时间
-      if (includeBadges === 'true') {
-        res.set({
-          'Cache-Control': 'private, max-age=10' // 10秒缓存，平衡性能和实时性
-        });
-      }
 
       res.status(StatusCodes.OK).json(ResponseUtil.success(responseData, '获取用户列表成功'));
     } catch (error) {
@@ -110,7 +100,7 @@ class AdminUserController {
 
       logger.info('Admin update user request:', {
         userId: id,
-        updateData,
+        fields: Object.keys(updateData),
         adminId: req.user.id
       });
 
@@ -442,62 +432,6 @@ class AdminUserController {
     }
   }
 
-  /**
-   * 获取用户徽章列表
-   * @param {Object} req 请求对象
-   * @param {Object} res 响应对象
-   * @param {Function} next 下一个中间件
-   * @returns {Promise<void>}
-   */
-  async getUserBadges(req, res, next) {
-    try {
-      const { userId } = req.params;
-      const { type, includeHidden = false } = req.query;
-
-      logger.info('Admin get user badges request:', {
-        userId,
-        adminId: req.user.id
-      });
-
-      // 验证用户是否存在
-      const user = await userService.getUserInfo(userId);
-      if (!user) {
-        return res.status(StatusCodes.NOT_FOUND).json(
-          ResponseUtil.error('用户不存在', StatusCodes.NOT_FOUND)
-        );
-      }
-
-      // 引入badge相关服务
-      const badgeService = require('../../services/badge.service');
-      
-      // 管理后台直接查询数据库，不使用缓存确保数据实时性
-      logger.info('🎯 [管理后台] 获取用户徽章，查询参数:', { 
-        userId, 
-        type, 
-        includeHidden: includeHidden === 'true'
-      });
-      
-      const userBadges = await badgeService.getUserBadgesFromDB(userId, { 
-        type, 
-        includeHidden: includeHidden === 'true' 
-      });
-
-      // 设置缓存控制头，防止浏览器缓存用户徽章数据
-      res.set({
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
-        'Pragma': 'no-cache',
-        'Expires': '0'
-      });
-
-      res.status(StatusCodes.OK).json(ResponseUtil.success({
-        items: userBadges,
-        total: userBadges.length
-      }, '获取用户徽章成功'));
-    } catch (error) {
-      logger.error('Admin get user badges error:', error);
-      next(error);
-    }
-  }
 }
 
 module.exports = new AdminUserController();

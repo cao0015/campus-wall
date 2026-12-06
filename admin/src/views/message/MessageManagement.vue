@@ -68,18 +68,20 @@
             <el-table-column prop="sendTime" label="发送时间" width="180" sortable />
             <el-table-column prop="readCount" label="已读人数" width="100" sortable />
             <el-table-column prop="totalCount" label="总接收人数" width="120" sortable />
-            <el-table-column label="操作" width="220" fixed="right">
+            <el-table-column label="操作" width="248" fixed="right">
               <template #default="scope">
-                <el-button size="small" @click="handleViewSystemMessage(scope.row)">查看详情</el-button>
-                <el-button size="small" type="primary" @click="handleViewRecipients(scope.row)">查看接收者</el-button>
-                <el-popconfirm
-                  :title="`确定要删除通知 '${scope.row.title}' 吗?`"
-                  @confirm="handleDeleteSystemMessage(scope.row)"
-                >
-                  <template #reference>
-                    <el-button size="small" type="danger">删除</el-button>
-                  </template>
-                </el-popconfirm>
+                <div class="row-actions">
+                  <el-button size="small" @click="handleViewSystemMessage(scope.row)">查看详情</el-button>
+                  <el-button size="small" type="primary" @click="handleViewRecipients(scope.row)">查看接收者</el-button>
+                  <el-popconfirm
+                    :title="`确定要删除通知 '${scope.row.title}' 吗?`"
+                    @confirm="handleDeleteSystemMessage(scope.row)"
+                  >
+                    <template #reference>
+                      <el-button size="small" type="danger">删除</el-button>
+                    </template>
+                  </el-popconfirm>
+                </div>
               </template>
             </el-table-column>
           </el-table>
@@ -122,7 +124,7 @@
         
         <div class="message-content">
           <h4>通知内容</h4>
-          <div class="content-box" v-html="safeMessageContent"></div>
+          <div class="content-box">{{ currentSystemMessage.content }}</div>
         </div>
       </div>
     </el-dialog>
@@ -293,32 +295,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue';
+import { ref, reactive, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus } from '@element-plus/icons-vue';
 import api from '@/utils/api';
 import { formatId } from '@/utils/format';
-
-// 简单的HTML清理函数，移除危险标签和属性
-const sanitizeHtml = (html) => {
-  if (!html) return '';
-  // 移除script标签及其内容
-  let clean = html.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '');
-  // 移除事件处理属性
-  clean = clean.replace(/\s*on\w+\s*=\s*["'][^"']*["']/gi, '');
-  clean = clean.replace(/\s*on\w+\s*=\s*[^\s>]+/gi, '');
-  // 移除javascript:链接
-  clean = clean.replace(/href\s*=\s*["']?javascript:[^"'\s>]*/gi, 'href="#"');
-  // 移除data:链接(可能包含恶意内容)
-  clean = clean.replace(/src\s*=\s*["']?data:[^"'\s>]*/gi, 'src=""');
-  return clean;
-};
-
-// 计算属性：安全的消息内容
-const safeMessageContent = computed(() => {
-  return sanitizeHtml(currentSystemMessage.content);
-});
-
 
 // 系统通知相关
 const systemLoading = ref(false);
@@ -667,6 +648,8 @@ const handleRecipientsPageChange = (val) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .card-header h3 {
@@ -679,11 +662,12 @@ const handleRecipientsPageChange = (val) => {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
+  gap: 10px;
 }
 
 .filter-item {
-  margin-right: 10px;
-  margin-bottom: 10px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .search-input {
@@ -692,6 +676,17 @@ const handleRecipientsPageChange = (val) => {
 
 .date-picker {
   width: 260px;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.row-actions :deep(.el-button + .el-button),
+.filter-container :deep(.el-button + .el-button) {
+  margin-left: 0;
 }
 
 .pagination-container {
@@ -718,6 +713,8 @@ const handleRecipientsPageChange = (val) => {
   background-color: #f5f7fa;
   border-radius: 4px;
   min-height: 100px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 /* 添加接收者列表相关样式 */
@@ -779,4 +776,4 @@ const handleRecipientsPageChange = (val) => {
   background-color: #e6f7ff;
   color: #1890ff;
 }
-</style> 
+</style>

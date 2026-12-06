@@ -90,7 +90,7 @@
 
 <script>
 import api from '@/utils/api';
-import { formatDate } from '@/utils/format';
+import { formatDate, formatImageUrl } from '@/utils/format';
 
 export default {
   name: 'PendingImagesList',
@@ -114,17 +114,7 @@ export default {
   methods: {
     formatDate,
 
-    // 获取图片URL
-    getImageUrl(imageUrl) {
-      if (!imageUrl) return '';
-
-      // 如果是相对路径，转换为完整URL
-      if (imageUrl.startsWith('/')) {
-        return `http://localhost:3000${imageUrl}`;
-      }
-
-      return imageUrl;
-    },
+    getImageUrl: formatImageUrl,
 
     // 图片加载错误处理
     handleImageError(error) {
@@ -325,4 +315,4 @@ export default {
 .empty-state {
   padding: 40px 0;
 }
-</style> 
+</style>

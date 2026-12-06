@@ -1,9 +1,9 @@
 const StatusInjectionUtil = {
   /**
-   * Inject like/favorite/following status into a list of posts for a specific user.
+   * Inject like/favorite status into a list of posts for a specific user.
    * @param {Array<Object>} posts Post instances array (Sequelize models)
    * @param {String|null} userId Current user ID
-   * @param {Object} statusCacheService Status cache service with isLiked/isFavorited/isFollowing
+   * @param {Object} statusCacheService Status cache service with isLiked/isFavorited
    * @returns {Promise<void>}
    */
   async injectPostStatus(posts, userId, statusCacheService) {
@@ -17,7 +17,6 @@ const StatusInjectionUtil = {
     }
 
     const postIds = posts.map(post => post?.id).filter(Boolean);
-    const authorIds = posts.map(post => post?.author?.id).filter(Boolean);
 
     if (postIds.length === 0) {
       posts.forEach(post => this._setDefaultStatus(post));
@@ -26,26 +25,21 @@ const StatusInjectionUtil = {
 
     const likePromise = statusCacheService.isLiked(userId, postIds);
     const favoritePromise = statusCacheService.isFavorited(userId, postIds);
-    const followingPromise = authorIds.length > 0
-      ? statusCacheService.isFollowing(userId, authorIds)
-      : Promise.resolve({});
-
-    const [likeStates = {}, favoriteStates = {}, followingStates = {}] = await Promise.all([
+    const [likeStates = {}, favoriteStates = {}] = await Promise.all([
       likePromise,
-      favoritePromise,
-      followingPromise
+      favoritePromise
     ]);
 
     posts.forEach(post => {
-      this._injectStatus(post, likeStates, favoriteStates, followingStates);
+      this._injectStatus(post, likeStates, favoriteStates);
     });
   },
 
   /**
-   * Inject like/favorite/following status into a single post instance.
+   * Inject like/favorite status into a single post instance.
    * @param {Object} post Post instance (Sequelize model)
    * @param {String|null} userId Current user ID
-   * @param {Object} statusCacheService Status cache service with isLiked/isFavorited/isFollowing
+   * @param {Object} statusCacheService Status cache service with isLiked/isFavorited
    * @returns {Promise<void>}
    */
   async injectSinglePostStatus(post, userId, statusCacheService) {
@@ -58,15 +52,12 @@ const StatusInjectionUtil = {
       return;
     }
 
-    const authorId = post.author?.id;
-
-    const [likeStates = {}, favoriteStates = {}, followingStates = {}] = await Promise.all([
+    const [likeStates = {}, favoriteStates = {}] = await Promise.all([
       statusCacheService.isLiked(userId, [post.id]),
-      statusCacheService.isFavorited(userId, [post.id]),
-      authorId ? statusCacheService.isFollowing(userId, [authorId]) : Promise.resolve({})
+      statusCacheService.isFavorited(userId, [post.id])
     ]);
 
-    this._injectStatus(post, likeStates, favoriteStates, followingStates);
+    this._injectStatus(post, likeStates, favoriteStates);
   },
 
   /**
@@ -74,10 +65,9 @@ const StatusInjectionUtil = {
    * @param {Object} post Post instance
    * @param {Object} likeStates Like status map keyed by post ID
    * @param {Object} favoriteStates Favorite status map keyed by post ID
-   * @param {Object} followingStates Following status map keyed by author ID
    * @private
    */
-  _injectStatus(post, likeStates = {}, favoriteStates = {}, followingStates = {}) {
+  _injectStatus(post, likeStates = {}, favoriteStates = {}) {
     if (!post) {
       return;
     }
@@ -96,10 +86,6 @@ const StatusInjectionUtil = {
     post.isLiked = likeValue;
     post.isFavorited = favoriteValue;
 
-    if (post.author && post.author.id) {
-      post.author.dataValues = post.author.dataValues || {};
-      post.author.dataValues.isFollowing = followingStates[post.author.id] || false;
-    }
   },
 
   /**
@@ -123,10 +109,6 @@ const StatusInjectionUtil = {
     post.isLiked = false;
     post.isFavorited = false;
 
-    if (post.author) {
-      post.author.dataValues = post.author.dataValues || {};
-      post.author.dataValues.isFollowing = false;
-    }
   }
 };
 

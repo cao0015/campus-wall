@@ -4,6 +4,7 @@
 
 // 应用环境
 export const ENV = process.env.NODE_ENV || 'development';
+const buildServerUrl = (import.meta.env?.VITE_SERVER_URL || '').trim().replace(/\/+$/, '');
 
 // 默认服务器配置
 export const SERVER_CONFIG = {
@@ -48,18 +49,24 @@ export const getConfig = () => {
 // 获取用户自定义服务器
 export const getUserServer = () => {
   try {
-    const savedServer = uni.getStorageSync('user_server_url');
-    if (savedServer) return savedServer;
-    // #ifdef MP-WEIXIN
-    if (ENV === 'development' && uni.getSystemInfoSync().platform === 'devtools') {
-      return SERVER_CONFIG.development.serverUrls[0];
-    }
-    // #endif
-    return '';
+    return uni.getStorageSync('user_server_url') || '';
   } catch (error) {
     console.error('获取用户自定义服务器失败:', error);
     return '';
   }
+};
+
+export const getConfiguredServer = () => {
+  const userServer = getUserServer();
+  if (userServer) return userServer;
+  if (buildServerUrl) return buildServerUrl;
+
+  // #ifdef MP-WEIXIN
+  if (ENV === 'development' && uni.getSystemInfoSync().platform === 'devtools') {
+    return SERVER_CONFIG.development.serverUrls[0];
+  }
+  // #endif
+  return '';
 };
 
 // 设置用户自定义服务器
@@ -77,11 +84,8 @@ export const setUserServer = (serverUrl) => {
 export const getBestServer = () => {
   try {
     // 优先使用用户自定义服务器
-    const userServer = getUserServer();
-    if (userServer) {
-      console.log('使用用户自定义服务器:', userServer);
-      return userServer;
-    }
+    const configuredServer = getConfiguredServer();
+    if (configuredServer) return configuredServer;
     
     // 其次使用已探测到的最佳服务器
     const bestServer = uni.getStorageSync('best_server_ip');
@@ -104,6 +108,7 @@ export const getBestServer = () => {
 export const getAllServers = () => {
   const config = getConfig();
   const userServer = getUserServer();
+  if (buildServerUrl) return [...new Set([userServer, buildServerUrl].filter(Boolean))];
   
   // 如果有用户自定义服务器，将其放在最前面
   if (userServer && !config.serverUrls.includes(userServer)) {
@@ -127,6 +132,7 @@ export default {
   ENV,
   getConfig,
   getUserServer,
+  getConfiguredServer,
   setUserServer,
   getBestServer,
   getAllServers,

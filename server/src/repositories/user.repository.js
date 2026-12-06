@@ -74,26 +74,6 @@ class UserRepository {
             )`),
             'favoriteCount'
           ],
-          [
-            sequelize.literal(`(
-              SELECT COUNT(*)
-              FROM follows
-              WHERE
-                follows.follower_id = User.id
-                AND follows.deleted_at IS NULL
-            )`),
-            'followCount'
-          ],
-          [
-            sequelize.literal(`(
-              SELECT COUNT(*)
-              FROM follows
-              WHERE
-                follows.following_id = User.id
-                AND follows.deleted_at IS NULL
-            )`),
-            'fansCount'
-          ],
           // 获取用户获赞数
           [
             sequelize.literal(`(
@@ -135,8 +115,6 @@ class UserRepository {
       postCount: parseInt(userJson.postCount || 0, 10),
       commentCount: parseInt(userJson.commentCount || 0, 10),
       favoriteCount: parseInt(userJson.favoriteCount || 0, 10),
-      followCount: parseInt(userJson.followCount || 0, 10),
-      fansCount: parseInt(userJson.fansCount || 0, 10),
       likeCount: parseInt(userJson.likeCount || 0, 10)
     };
 
@@ -144,8 +122,6 @@ class UserRepository {
     delete userJson.postCount;
     delete userJson.commentCount;
     delete userJson.favoriteCount;
-    delete userJson.followCount;
-    delete userJson.fansCount;
     delete userJson.likeCount;
 
     userJson.stats = stats;
@@ -278,8 +254,7 @@ class UserRepository {
       role,
       school,
       status,
-      isDisabled,
-      includeBadges = false
+      isDisabled
     } = options;
 
     const where = {};
@@ -321,22 +296,6 @@ class UserRepository {
       offset: (page - 1) * pageSize,
       order: [['created_at', 'DESC']]
     };
-
-    // 如果需要包含徽章数据
-    if (includeBadges) {
-      const { Badge, UserBadge } = require('../models');
-      queryOptions.include = [{
-        model: Badge,
-        as: 'badges',
-        through: {
-          model: UserBadge,
-          attributes: [],
-          where: { is_visible: true }
-        },
-        required: false,
-        where: { status: 'active' }
-      }];
-    }
 
     // 执行查询
     const { rows, count } = await User.findAndCountAll(queryOptions);

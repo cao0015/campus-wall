@@ -44,12 +44,8 @@ GET /api/users/me
         "anonymousMode": false,
         "allowSearch": true,
         "showLocation": true,
-        "allowFollow": true,
         "allowComment": true,
-        "allowMessage": true,
-        "favoriteVisible": true,
-        "followListVisible": true,
-        "fansListVisible": true
+        "favoriteVisible": true
       }
     },
     "created_at": "2024-01-01T00:00:00.000Z"
@@ -270,10 +266,6 @@ GET /api/users/profile/:id
     "department": "计算机学院",
     "tags": ["技术", "音乐"],
     "postCount": 50,
-    "followerCount": 100,
-    "followingCount": 80,
-    "isFollowed": false,
-    "isFollowingMe": false,
     "isMutual": false,
     "created_at": "2024-01-01T00:00:00.000Z"
   }

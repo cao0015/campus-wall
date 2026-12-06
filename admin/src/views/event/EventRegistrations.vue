@@ -407,6 +407,7 @@ import api from '../../utils/api.js';
 import { formatId } from '../../utils/format.js';
 import axios from 'axios';
 import { useUserStore } from '@/stores/user';
+import { API_BASE_URL } from '@/config';
 
 // 路由信息
 const route = useRoute();
@@ -840,7 +841,7 @@ const exportToExcel = async () => {
     const token = userStore.token;
     const response = await axios({
       method: 'get',
-      url: `http://localhost:3000/api/admin/events/${eventId.value}/registrations/export`,
+      url: `${API_BASE_URL}/admin/events/${eventId.value}/registrations/export`,
       headers: token ? { 'Authorization': `Bearer ${token}` } : {},
       params: {
         _t: new Date().getTime(),
@@ -1116,4 +1117,4 @@ const exportToExcel = async () => {
   padding-top: 8px;
   border-top: 1px solid #ebeef5;
 }
-</style> 
+</style>

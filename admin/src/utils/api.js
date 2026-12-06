@@ -236,53 +236,6 @@ export default {
     importConfig: (configData) => instance.post('/admin/recommendation/import', { configData }) // 导入自定义配置
   },
   
-  // 用户徽章管理
-  badge: {
-    // 获取管理后台徽章列表（支持搜索和筛选）
-    getAdminList: (params) => instance.get('/admin/badges', { params }),
-    // 获取单个徽章详情
-    getOne: (id) => instance.get(`/admin/badges/${id}`),
-    // 创建新徽章
-    create: (data) => instance.post('/admin/badges', data),
-    // 更新徽章信息
-    update: (id, data) => instance.put(`/admin/badges/${id}`, data),
-    // 删除徽章
-    delete: (id) => instance.delete(`/admin/badges/${id}`),
-    // 更新徽章状态
-    updateStatus: (id, data) => instance.patch(`/admin/badges/${id}/status`, data),
-    // 获取徽章统计信息
-    getStatistics: () => instance.get('/admin/badges/statistics'),
-    // 获取徽章授予记录
-    getGrants: (badgeId, params) => instance.get(`/admin/badges/${badgeId}/grants`, { params }),
-    
-    // 批量操作
-    batchGrant: (data) => instance.post('/admin/badges/batch-grant', data),
-    batchRevoke: (data) => instance.post('/admin/badges/batch-revoke', data),
-    
-    // 单个撤销和可见性控制
-    revokeBadge: (data) => instance.post('/admin/badges/revoke', data),
-    updateVisibility: (data) => instance.post('/admin/badges/visibility', data),
-    
-    // 自动授予徽章检查
-    checkAutoGrant: (userId) => instance.post('/admin/badges/check-auto-grant', { userId }),
-    
-    // 用户徽章管理
-    getUserBadges: (userId, includeHidden = false) => instance.get(`/admin/users/${userId}/badges`, {
-      params: { includeHidden }
-    }),
-    grantUserBadge: (userId, badgeId, grantedBy) => instance.post(`/admin/badges/grant`, {
-      userId,
-      badgeId,
-      grantedBy
-    }),
-    // 删除徽章使用 revokeBadge API
-    // revokeUserBadge: (userId, badgeId) => instance.delete(`/admin/users/${userId}/badges/${badgeId}`),
-    
-    // 用户徽章显示设置
-    updateUserBadgeDisplay: (userId, badgeId, data) => 
-      instance.put(`/admin/users/${userId}/badges/${badgeId}/display`, data)
-  },
-  
   // 标签管理
   tags: {
     // 获取标签列表

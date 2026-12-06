@@ -4,7 +4,7 @@
 
 ## 概述
 
-系统管理模块提供仪表盘数据、系统设置、推荐算法管理、消息管理、活动管理、表情管理、徽章管理和配置版本管理等功能。
+系统管理模块提供仪表盘数据、系统设置、推荐算法管理、消息管理、活动管理、表情管理和配置版本管理等功能。
 
 **Base URL**: `/api/admin`
 
@@ -617,80 +617,6 @@ Authorization: Bearer <token>
 | 审核表情 | POST | `/emojis/:customEmojiId/review` | 审核自定义表情 |
 | 同步使用计数 | POST | `/emojis/sync-counts` | 同步使用计数 |
 | 清除缓存 | POST | `/emojis/clear-cache` | 清除表情缓存 |
-
----
-
-## 徽章管理
-
-### 接口列表
-
-| 接口 | 方法 | 路径 | 说明 |
-|------|------|------|------|
-| 获取徽章列表 | GET | `/badges` | 获取徽章列表 |
-| 搜索徽章 | GET | `/badges/search` | 搜索徽章 |
-| 获取徽章统计 | GET | `/badges/statistics` | 获取徽章统计 |
-| 获取最近授予 | GET | `/badges/recent` | 获取最近授予记录 |
-| 获取徽章详情 | GET | `/badges/:id` | 获取徽章详情 |
-| 获取徽章用户 | GET | `/badges/:badgeId/users` | 获取拥有徽章的用户 |
-| 获取授予记录 | GET | `/badges/:badgeId/grants` | 获取授予记录 |
-| 创建徽章 | POST | `/badges` | 创建徽章 |
-| 更新徽章 | PUT | `/badges/:id` | 更新徽章 |
-| 更新徽章状态 | PATCH | `/badges/:id/status` | 更新徽章状态 |
-| 删除徽章 | DELETE | `/badges/:id` | 删除徽章 |
-| 授予徽章 | POST | `/badges/grant` | 授予用户徽章 |
-| 撤销徽章 | POST | `/badges/revoke` | 撤销用户徽章 |
-| 批量授予徽章 | POST | `/badges/batch-grant` | 批量授予徽章 |
-| 批量撤销徽章 | POST | `/badges/batch-revoke` | 批量撤销徽章 |
-| 更新徽章可见性 | POST | `/badges/visibility` | 更新徽章可见性 |
-
----
-
-### 创建徽章
-
-👑 需要管理员权限
-
-#### 请求
-
-```http
-POST /api/admin/badges
-Authorization: Bearer <token>
-Content-Type: application/json
-```
-
-#### 请求参数
-
-| 参数 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| name | string | 是 | 徽章名称 (2-50 字符) |
-| description | string | 否 | 徽章描述 (最多 500 字符) |
-| color | string | 否 | 颜色 (十六进制，如 #FF6B6B) |
-| type | string | 否 | 类型 (achievement/interest/system) |
-| rarity | string | 否 | 稀有度 (common/rare/epic/legendary) |
-| autoGrant | boolean | 否 | 是否自动授予 |
-| grantCondition | object | 否 | 授予条件 |
-| sortOrder | number | 否 | 排序顺序 |
-| status | string | 否 | 状态 (active/inactive) |
-
----
-
-### 授予徽章
-
-👑 需要管理员权限
-
-#### 请求
-
-```http
-POST /api/admin/badges/grant
-Authorization: Bearer <token>
-Content-Type: application/json
-```
-
-#### 请求参数
-
-| 参数 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| userId | string | 是 | 用户 ID (UUID) |
-| badgeId | string | 是 | 徽章 ID (UUID) |
 
 ---
 

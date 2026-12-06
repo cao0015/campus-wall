@@ -58,17 +58,6 @@
         <view class="section-title">互动权限</view>
         <view class="section-desc">设置其他用户与您的互动权限</view>
 
-        <view class="privacy-item">
-          <view class="item-info">
-            <text class="item-title">允许关注</text>
-            <text class="item-desc">其他用户是否可以关注您</text>
-          </view>
-          <switch
-            :checked="privacySettings.allowFollow"
-            @change="handleSwitchChange('allowFollow', $event)"
-            color="#5B8EF9"
-          />
-        </view>
 
         <view class="privacy-item">
           <view class="item-info">
@@ -82,17 +71,6 @@
           />
         </view>
 
-        <view class="privacy-item">
-          <view class="item-info">
-            <text class="item-title">允许私信</text>
-            <text class="item-desc">其他用户是否可以给您发送私信</text>
-          </view>
-          <switch
-            :checked="privacySettings.allowMessage"
-            @change="handleSwitchChange('allowMessage', $event)"
-            color="#5B8EF9"
-          />
-        </view>
       </view>
 
       <!-- 内容可见性 -->
@@ -112,29 +90,7 @@
           />
         </view>
 
-        <view class="privacy-item">
-          <view class="item-info">
-            <text class="item-title">关注列表</text>
-            <text class="item-desc">其他用户是否可以看到您的关注列表</text>
-          </view>
-          <switch
-            :checked="privacySettings.followListVisible"
-            @change="handleSwitchChange('followListVisible', $event)"
-            color="#5B8EF9"
-          />
-        </view>
 
-        <view class="privacy-item">
-          <view class="item-info">
-            <text class="item-title">粉丝列表</text>
-            <text class="item-desc">其他用户是否可以看到您的粉丝列表</text>
-          </view>
-          <switch
-            :checked="privacySettings.fansListVisible"
-            @change="handleSwitchChange('fansListVisible', $event)"
-            color="#5B8EF9"
-          />
-        </view>
       </view>
 
       <!-- 账号管理 -->
@@ -203,6 +159,7 @@
 <script>
 import AppIcon from '@/components/common/AppIcon.vue';
 import api from '@/api';
+import { useUserStore } from '@/stores';
 
 export default {
   name: 'PrivacyPage',
@@ -218,13 +175,9 @@ export default {
         allowSearch: true,
         showLocation: false,
         // 互动权限
-        allowFollow: true,
         allowComment: true,
-        allowMessage: true,
         // 内容可见性
         favoriteVisible: false,
-        followListVisible: true,
-        fansListVisible: true
       }
     };
   },
@@ -243,10 +196,11 @@ export default {
         // 从服务器获取隐私设置
         const response = await api.user.getPrivacySettings();
         if (response.code === 0 && response.data) {
-          this.privacySettings = {
-            ...this.privacySettings,
-            ...response.data
-          };
+          for (const key of Object.keys(this.privacySettings)) {
+            if (typeof response.data[key] === 'boolean') {
+              this.privacySettings[key] = response.data[key];
+            }
+          }
         }
       } catch (error) {
         console.error('获取隐私设置失败:', error);
@@ -356,9 +310,7 @@ export default {
         content: '确定要退出当前账号吗？',
         success: (res) => {
           if (res.confirm) {
-            // 清除登录状态
-            uni.removeStorageSync('token');
-            uni.removeStorageSync('userInfo');
+            useUserStore().logout();
 
             // 跳转到登录页
             uni.reLaunch({

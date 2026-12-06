@@ -121,7 +121,7 @@ Authorization: Bearer <token>
   "code": 0,
   "msg": "成功",
   "data": {
-    "list": [...],
+    "list": [{ "id": "post-uuid", "title": "待审核帖子" }],
     "pagination": {
       "page": 1,
       "pageSize": 10,
@@ -634,7 +634,6 @@ Authorization: Bearer <token>
         "description": "分享校园日常",
         "cover_image": "/uploads/topics/xxx.png",
         "post_count": 100,
-        "follower_count": 500,
         "view_count": 10000,
         "is_hot": true,
         "status": "active",

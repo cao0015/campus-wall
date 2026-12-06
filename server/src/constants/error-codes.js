@@ -63,16 +63,12 @@ module.exports = {
   TOPIC_EXISTS: { code: 606, message: '话题已存在' },
   TOPIC_HAS_POSTS: { code: 607, message: '话题下有帖子，无法删除' },
   INVALID_TARGET_TYPE: { code: 608, message: '不支持的目标类型' },
-  ALREADY_FOLLOWED: { code: 609, message: '已关注该用户' },
-  NOT_FOLLOWED: { code: 610, message: '未关注该用户' },
   TOPIC_NOT_FOUND: { code: 611, message: '话题不存在' },
   
   // 消息相关错误 (7xx)
   MESSAGE_NOT_EXIST: { code: 700, message: '消息不存在' },
   MESSAGE_READ_ERROR: { code: 701, message: '标记消息已读失败' },
   MESSAGE_DELETE_ERROR: { code: 702, message: '删除消息失败' },
-  PRIVATE_MESSAGE_DISABLED: { code: 703, message: '私信功能已关闭' },
-  RECEIVER_DISABLED_PRIVATE_MESSAGE: { code: 704, message: '对方已关闭私信功能' },
 
   // 活动相关错误 (8xx)
   EVENT_NOT_FOUND: { code: 800, message: '活动不存在' },
@@ -92,4 +88,4 @@ module.exports = {
 
   // 其他错误
   UNKNOWN_ERROR: { code: 999, message: '未知错误' }
-}; 
+};

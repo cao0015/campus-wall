@@ -149,7 +149,6 @@
                     v-for="user in searchResults.users.list.slice(0, 6)" 
                     :key="'user-' + user.id"
                     :user="user"
-                    @follow-change="handleFollowChange"
                   />
                 </view>
                 <!-- 用户展示更多提示 -->
@@ -193,7 +192,6 @@
                   v-for="item in currentResults.list" 
                   :key="item.id"
                   :user="item"
-                  @follow-change="handleFollowChange"
                 />
               </template>
 
@@ -521,18 +519,6 @@ export default {
       })
     },
 
-    // 处理关注状态变化
-    handleFollowChange(event) {
-      const { userId, isFollowed } = event
-
-      // 可以在这里更新搜索结果中的用户关注状态
-      if (this.searchResults?.users?.list) {
-        const userIndex = this.searchResults.users.list.findIndex(user => user.id === userId)
-        if (userIndex !== -1) {
-          this.searchResults.users.list[userIndex].isFollowed = isFollowed
-        }
-      }
-    },
 
     goToTopicDetail(topicId) {
       uni.navigateTo({
@@ -1162,17 +1148,6 @@ export default {
     }
   }
 
-  .follow-button {
-    padding: 16rpx 32rpx;
-    border-radius: 50rpx;
-    background: linear-gradient(135deg, #007aff, #4dabf7);
-
-    text {
-      font-size: 24rpx;
-      color: #fff;
-      font-weight: 500;
-    }
-  }
 }
 
 /* 话题卡片 */

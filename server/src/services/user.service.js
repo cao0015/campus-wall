@@ -8,9 +8,6 @@ const StatusInjectionUtil = require('../utils/status-injection.util');
 const { USER, CACHE_TTL } = require('../constants/service-constants');
 const { UserTag, Tag, Setting, User } = require('../models');
 const postRepository = require('../repositories/post.repository');
-const followRepository = require('../repositories/follow.repository');
-const userBadgeRepository = require('../repositories/user-badge.repository');
-const badgeRepository = require('../repositories/badge.repository');
 const userRejectionLogRepository = require('../repositories/user-rejection-log.repository');
 const userStatsService = require('./user-stats.service');
 
@@ -143,6 +140,15 @@ class UserService {
       delete mappedUserData.backgroundImage;
     }
 
+    if (cleanedData.settings) {
+      const existingSettings = existingUser.settings;
+      mappedUserData.settings = {
+        ...existingSettings,
+        ...cleanedData.settings,
+        privacy: { ...existingSettings?.privacy, ...cleanedData.settings.privacy }
+      };
+    }
+
     // 处理标签更新
     if (userData.tags && Array.isArray(userData.tags)) {
       await this._updateUserTags(id, userData.tags);
@@ -259,10 +265,9 @@ class UserService {
   /**
    * 获取用户主页信息
    * @param {String} userId 用户ID
-   * @param {String} currentUserId 当前用户ID（可选）
    * @returns {Promise<Object>} 用户主页信息
    */
-  async getUserProfile(userId, currentUserId = null) {
+  async getUserProfile(userId) {
 
     // 获取用户基本信息
     const user = await userRepository.findById(userId);
@@ -274,42 +279,10 @@ class UserService {
       );
     }
 
-    // 获取用户统计数据、徽章信息和标签信息
-    // 使用 UserStatsService 统一获取统计数据
-    const [stats, userBadges, userTags] = await Promise.all([
+    const [stats, userTags] = await Promise.all([
       userStatsService.getUserStats(userId),
-      this._getUserBadgesWithDetails(userId),
       this._getUserTagsWithDetails(userId)
     ]);
-    
-    // 补充徽章数量到统计数据中
-    stats.badgeCount = userBadges.length;
-
-    // 获取关注状态（如果当前用户已登录）
-    let isFollowed = false;
-    let isMutualFollow = false;
-    if (currentUserId && currentUserId !== userId) {
-      const statusCacheService = getStatusCacheService();
-
-      try {
-        // 优先从缓存获取关注状态
-        const cacheStatus = await statusCacheService.isFollowing(currentUserId, [userId]);
-        isFollowed = cacheStatus[userId] || false;
-        
-        if (isFollowed) {
-          // 检查互相关注状态（也优先缓存）
-          const reverseCacheStatus = await statusCacheService.isFollowing(userId, [currentUserId]);
-          isMutualFollow = reverseCacheStatus[currentUserId] || false;
-        }
-      } catch (error) {
-        // 缓存失败时回退到数据库查询
-        logger.warn('获取关注状态缓存失败，回退到数据库查询:', error);
-        isFollowed = await followRepository.isFollowing(currentUserId, userId);
-        if (isFollowed) {
-          isMutualFollow = await followRepository.isFollowing(userId, currentUserId);
-        }
-      }
-    }
 
     // 构建用户主页信息
     const userProfile = {
@@ -328,18 +301,8 @@ class UserService {
       // 统计数据
       stats,
 
-      // 徽章信息
-      badges: userBadges,
-
       // 标签信息
-      tags: userTags,
-
-      // 关注状态
-      followStatus: {
-        isFollowed,
-        isMutualFollow,
-        isCurrentUser: currentUserId === userId
-      }
+      tags: userTags
     };
 
     return userProfile;
@@ -397,63 +360,6 @@ class UserService {
     }
 
     return result;
-  }
-
-  /**
-   * 获取用户徽章详细信息（私有方法）
-   * @param {String} userId 用户ID
-   * @returns {Promise<Array>} 用户徽章列表
-   */
-  async _getUserBadgesWithDetails(userId) {
-
-    try {
-      // 获取用户的所有徽章关联记录
-      const userBadges = await userBadgeRepository.findByUserId(userId, {
-        where: { is_visible: true }, // 只获取可见的徽章
-        orderBy: { displayOrder: 'ASC', grantedAt: 'DESC' } // 按显示顺序和获得时间排序
-      });
-
-      if (!userBadges || userBadges.length === 0) {
-        return [];
-      }
-
-      // 获取徽章详细信息
-      const badgeIds = userBadges.map(ub => ub.badgeId);
-      const badges = await badgeRepository.findByIds(badgeIds, {
-        where: { status: 'active' } // 只获取激活状态的徽章
-      });
-
-      // 将徽章信息与用户徽章信息合并
-      const badgeMap = new Map();
-      badges.forEach(badge => {
-        badgeMap.set(badge.id, badge);
-      });
-
-      const result = userBadges
-        .map(userBadge => {
-          const badge = badgeMap.get(userBadge.badgeId);
-          if (!badge) return null;
-
-          return {
-            id: badge.id,
-            name: badge.name,
-            description: badge.description,
-            color: badge.color,
-            icon: badge.icon,
-            type: badge.type,
-            rarity: badge.rarity,
-            grantedAt: userBadge.grantedAt,
-            isVisible: userBadge.isVisible,
-            displayOrder: userBadge.displayOrder
-          };
-        })
-        .filter(item => item !== null); // 过滤掉无效的徽章
-
-      return result;
-    } catch (error) {
-      logger.error('获取用户徽章详情失败:', error);
-      return []; // 如果获取徽章失败，返回空数组而不是抛出错误
-    }
   }
 
   /**
@@ -666,18 +572,7 @@ class UserService {
       return null;
     }
     
-    // 返回隐私设置，如果没有则返回默认值
-    return user.settings?.privacy || {
-      anonymousMode: false,
-      allowSearch: true,
-      showLocation: false,
-      allowFollow: true,
-      allowComment: true,
-      allowMessage: true,
-      favoriteVisible: false,
-      followListVisible: true,
-      fansListVisible: true
-    };
+    return user.settings.privacy;
   }
 
   /**

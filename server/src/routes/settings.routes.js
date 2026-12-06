@@ -21,17 +21,9 @@ const Joi = require('joi');
  *               type: boolean
  *             showLocation:
  *               type: boolean
- *             allowFollow:
- *               type: boolean
  *             allowComment:
  *               type: boolean
- *             allowMessage:
- *               type: boolean
  *             favoriteVisible:
- *               type: boolean
- *             followListVisible:
- *               type: boolean
- *             fansListVisible:
  *               type: boolean
  */
 
@@ -49,12 +41,8 @@ const privacySettingsSchema = Joi.object({
   anonymousMode: Joi.boolean(),
   allowSearch: Joi.boolean(),
   showLocation: Joi.boolean(),
-  allowFollow: Joi.boolean(),
   allowComment: Joi.boolean(),
-  allowMessage: Joi.boolean().description('是否允许接收私信'),
-  favoriteVisible: Joi.boolean(),
-  followListVisible: Joi.boolean(),
-  fansListVisible: Joi.boolean()
+  favoriteVisible: Joi.boolean()
 });
 
 /**

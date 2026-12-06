@@ -33,6 +33,7 @@ const props = defineProps({
 
 const chartRef = ref(null);
 let chartInstance = null;
+let resizeObserver = null;
 
 const initChart = () => {
   if (!chartRef.value) return;
@@ -66,11 +67,12 @@ watch(() => props.loading, (newLoading) => {
 
 onMounted(() => {
   initChart();
-  window.addEventListener('resize', resize);
+  resizeObserver = new ResizeObserver(resize);
+  if (chartRef.value) resizeObserver.observe(chartRef.value);
 });
 
 onUnmounted(() => {
-  window.removeEventListener('resize', resize);
+  resizeObserver?.disconnect();
   chartInstance?.dispose();
 });
 
@@ -89,6 +91,8 @@ defineExpose({
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .chart-container {

@@ -9,7 +9,7 @@
         <text class="header-title">{{ categoryName }}</text>
       </view>
       <view class="header-right">
-        <text class="mark-all-read" @tap="markAllAsRead" v-if="unreadCount > 0">全部已读</text>
+        <text class="mark-all-read" @tap="markAllAsRead()" v-if="unreadCount > 0">全部已读</text>
       </view>
     </view>
     
@@ -94,6 +94,7 @@
 <script>
 import { useMessageStore } from '@/stores';
 import { ensureImageUrl } from '@/utils/url';
+import { NOTIFICATION_CATEGORIES } from '@/utils/notifications';
 
 export default {
   name: 'MessageDetail',
@@ -108,7 +109,8 @@ export default {
       hasMore: true,
       loading: false,
       unreadCount: 0,
-      hasAutoMarkedRead: false, // 标记是否已自动批量已读
+      hasAutoMarkedRead: false,
+      markingAsRead: false,
       isRefreshing: false, // 下拉刷新状态
       messageReceivedHandler: null // 事件处理器引用
     };
@@ -121,8 +123,13 @@ export default {
   
   // uni-app全局事件监听
   onLoad(options) {
-    this.messageType = options.type || '';
-    this.categoryName = decodeURIComponent(options.name || '消息详情');
+    const category = NOTIFICATION_CATEGORIES.find(item => item.type === options?.type);
+    if (!category) {
+      uni.switchTab({ url: '/pages/message/message' });
+      return;
+    }
+    this.messageType = category.type;
+    this.categoryName = category.name;
     
     // 确保正确绑定this上下文
     this.messageReceivedHandler = (eventData) => {
@@ -151,7 +158,7 @@ export default {
   methods: {
     // 处理全局新消息事件
     handleNewMessage(eventData) {
-      const message = eventData.message;
+      const message = eventData?.message;
       
       // 只有当新消息类型与当前页面类型匹配时才更新
       if (message && message.type === this.messageType) {
@@ -160,50 +167,16 @@ export default {
       }
     },
 
-    // 🚀 智能添加新消息（避免跳动）
     smartAddNewMessage(newMessage) {
-      try {
-        // 检查是否已经存在该消息
-        const existingIndex = this.messages.findIndex(item => 
-          item.id === newMessage.id || 
-          (item.sender_id === newMessage.sender_id && 
-           Math.abs(new Date(item.created_at) - new Date(newMessage.created_at)) < 1000)
-        );
-        
-        if (existingIndex >= 0) {
-
-          return;
-        }
-        
-        // 格式化新消息并添加到列表顶部
-        const formattedMessage = {
-          ...newMessage,
-          avatar: ensureImageUrl(newMessage.sender?.avatar, 'avatar'),
-          time: this.formatTime(newMessage.created_at),
-          content: this.removeHtmlTags(newMessage.content || ''),
-          isNew: true // 新消息标记
-        };
-        
-        // 平滑插入到列表顶部
-        this.messages.unshift(formattedMessage);
-        
-        // 短暂延迟后移除新消息标记
-        setTimeout(() => {
-          const messageInList = this.messages.find(item => item.id === formattedMessage.id);
-          if (messageInList) {
-            messageInList.isNew = false;
-          }
-        }, 100);
-
-      } catch (error) {
-        console.error('❌ 详情页智能更新失败，回退到全量刷新:', error);
-        this.loadMessages(true);
-      }
+      if (this.messageList.some(item => item.id === newMessage.id)) return;
+      const [message] = this.formatMessages([newMessage]);
+      this.messageList.unshift(message);
+      if (!message.is_read) this.unreadCount += 1;
     },
 
     // 加载消息列表
     async loadMessages(reset = false) {
-      if (this.loading) return;
+      if (this.loading || !this.messageType) return;
       
       try {
         this.loading = true;
@@ -224,13 +197,10 @@ export default {
         
         if (result.success || result.code === 0) {
           const { list, pagination } = result.data;
-          const formattedMessages = this.formatMessages(list);
+          const known = new Set(this.messageList.map(message => message.id));
+          const formattedMessages = this.formatMessages(list).filter(message => !known.has(message.id));
           
-          if (reset) {
-            this.messageList = formattedMessages;
-          } else {
-            this.messageList.push(...formattedMessages);
-          }
+          this.messageList.push(...formattedMessages);
           
           // 更新分页信息
           if (pagination) {
@@ -273,7 +243,7 @@ export default {
           id: msg.id,
           type: msg.type,
           title: msg.title,
-          content: msg.content,
+          content: this.removeHtmlTags(msg.content),
           time: timeFormatted,
           senderName,
           senderAvatar,
@@ -353,12 +323,8 @@ export default {
     // 处理消息项点击
     handleItemClick(item) {
       try {
-        // 只在UI上标记为已读，不调用API（因为进入页面时已经批量已读了）
-        if (!item.is_read) {
-          item.is_read = true;
-          this.unreadCount--;
-        }
-        
+        if (!item.is_read) this.markAsRead(item);
+
         // 根据消息类型跳转
         switch(item.type) {
           case 'like':
@@ -368,13 +334,6 @@ export default {
             if (item.post_id) {
               uni.navigateTo({
                 url: `/pages/post/detail?id=${item.post_id}`
-              });
-            }
-            break;
-          case 'follow':
-            if (item.sender && item.sender.id) {
-              uni.navigateTo({
-                url: `/pages/user/user-profile?id=${item.sender.id}`
               });
             }
             break;
@@ -401,95 +360,51 @@ export default {
       }
     },
     
-    // 自动批量标记该类型消息为已读（后台处理 + 乐观更新）
     async autoMarkTypeAsRead() {
-      if (this.hasAutoMarkedRead || !this.messageType) return;
-      
-      const currentUnread = this.unreadCount;
-      
-      try {
-
-        // 🎯 乐观更新：立即更新全局未读计数
-        if (currentUnread > 0) {
-          this.messageStore.updateUnreadCount(-currentUnread);
-
-        }
-        
-        const result = await this.$api.message.readAll(this.messageType);
-        
-        if (result.success || result.code === 0) {
-          this.hasAutoMarkedRead = true;
-
-          // 确保全局计数正确（防止乐观更新不准确）
-          setTimeout(() => {
-            this.messageStore.fetchUnreadCount();
-          }, 500);
-        } else {
-          // 如果API调用失败，回滚乐观更新
-          if (currentUnread > 0) {
-            this.messageStore.updateUnreadCount(currentUnread);
-
-          }
-        }
-      } catch (error) {
-        console.error('自动批量已读失败:', error);
-        // API调用失败，回滚乐观更新
-        if (currentUnread > 0) {
-          this.messageStore.updateUnreadCount(currentUnread);
-
-        }
-      }
+      if (this.hasAutoMarkedRead || this.markingAsRead) return;
+      this.hasAutoMarkedRead = await this.markAllAsRead(false);
     },
 
-    // 标记消息已读
-    async markAsRead(messageId) {
+    async markAsRead(item) {
       try {
-        const result = await this.$api.message.markAsRead(messageId);
-        if (!result.success && result.code !== 0) {
-          console.error('标记已读失败:', result.msg);
+        const result = await this.$api.message.markAsRead(item.id);
+        if (result.success || result.code === 0) {
+          item.is_read = true;
+          this.unreadCount = this.messageList.filter(message => !message.is_read).length;
+          await this.messageStore.fetchUnreadCount();
         }
       } catch (error) {
         console.error('标记已读失败:', error);
       }
     },
-    
-    // 全部标记为已读
-    async markAllAsRead() {
-      if (this.unreadCount === 0) return;
-      
+
+    async markAllAsRead(manual = true) {
+      if (this.markingAsRead || !this.messageType || !this.unreadCount) return false;
+      this.markingAsRead = true;
+      const unreadIds = new Set(this.messageList.filter(message => !message.is_read).map(message => message.id));
+
       try {
-        uni.showLoading({ title: '处理中...' });
-        
         const result = await this.$api.message.readAll(this.messageType);
-        
-        if (result.success || result.code === 0) {
-          // 更新本地状态
-          this.messageList.forEach(msg => {
-            if (!msg.is_read) {
-              msg.is_read = true;
-            }
-          });
-          
-          // 更新全局未读数量
-          this.messageStore.updateUnreadCount(-this.unreadCount);
-          this.unreadCount = 0;
-          
-          uni.showToast({
-            title: '已全部标记为已读',
-            icon: 'success'
-          });
-        } else {
-          this.showError(result.msg || '操作失败');
+        if (!(result.success || result.code === 0)) {
+          throw new Error(result.msg || '标记已读失败');
         }
+
+        for (const message of this.messageList) {
+          if (unreadIds.has(message.id)) message.is_read = true;
+        }
+        this.unreadCount = this.messageList.filter(message => !message.is_read).length;
+        await this.messageStore.fetchUnreadCount();
+        if (manual) uni.showToast({ title: '已全部标记为已读', icon: 'success' });
+        return true;
       } catch (error) {
-        console.error('全部标记已读失败:', error);
-        this.showError('网络异常，请重试');
+        console.error('批量标记已读失败:', error);
+        if (manual) this.showError('标记已读失败，请重试');
+        return false;
       } finally {
-        uni.hideLoading();
+        this.markingAsRead = false;
       }
     },
-    
-    // 加载更多
+
     loadMore() {
       if (!this.hasMore || this.loading) {
         return;

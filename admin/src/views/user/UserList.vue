@@ -4,22 +4,22 @@
       <template #header>
         <div class="card-header">
           <h3>用户列表</h3>
-          <div class="search-container">
-            <el-input
-              v-model="searchQuery"
-              placeholder="搜索账号/昵称/邮箱"
-              class="search-input"
-              clearable
-              @clear="fetchUsers"
-            >
-              <template #append>
-                <el-button :icon="Search" @click="handleSearch"></el-button>
-              </template>
-            </el-input>
-          </div>
+          <el-input
+            v-model="searchQuery"
+            placeholder="搜索账号/昵称/邮箱"
+            aria-label="搜索账号、昵称或邮箱"
+            class="search-input"
+            clearable
+            @clear="handleSearch"
+            @keyup.enter="handleSearch"
+          >
+            <template #append>
+              <el-button :icon="Search" aria-label="搜索" @click="handleSearch" />
+            </template>
+          </el-input>
         </div>
       </template>
-      <el-table :data="userList" style="width: 100%" v-loading="loading" table-layout="auto">
+      <el-table :data="userList" style="width: 100%" v-loading="loading">
         <el-table-column label="ID" width="100">
           <template #default="scope">
             <el-tooltip :content="scope.row.id" placement="top">
@@ -27,10 +27,10 @@
             </el-tooltip>
           </template>
         </el-table-column>
-        <el-table-column prop="username" label="账号" min-width="120" />
-        <el-table-column prop="nickname" label="昵称" min-width="120" />
-        <el-table-column prop="email" label="邮箱" min-width="180" />
-        <el-table-column prop="bio" label="简介" show-overflow-tooltip>
+        <el-table-column prop="username" label="账号" min-width="120" show-overflow-tooltip />
+        <el-table-column prop="nickname" label="昵称" min-width="120" show-overflow-tooltip />
+        <el-table-column prop="email" label="邮箱" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="bio" label="简介" min-width="120" show-overflow-tooltip>
           <template #default="scope">
             {{ scope.row.bio || '暂无简介' }}
           </template>
@@ -61,41 +61,10 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="私信权限" width="120" align="center">
-          <template #default="scope">
-            <el-switch
-              v-model="scope.row.allowMessage"
-              :loading="scope.row.messageSettingLoading"
-              @change="handleToggleMessagePermission(scope.row)"
-              active-text="允许"
-              inactive-text="禁止"
-              active-color="#13ce66"
-              inactive-color="#ff4949"
-              size="small"
-            />
-          </template>
-        </el-table-column>
-        <el-table-column label="徽章" width="180">
-          <template #default="scope">
-            <div class="badge-tags">
-              <el-tag
-                v-for="badge in scope.row.badges"
-                :key="badge.id"
-                :style="{backgroundColor: badge.color, color: '#fff'}"
-                class="badge-item"
-                size="small"
-              >
-                {{ badge.name }}
-              </el-tag>
-              <span v-if="!scope.row.badges || scope.row.badges.length === 0" class="no-badges">无徽章</span>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="280">
+        <el-table-column label="操作" width="216">
           <template #default="scope">
             <el-button size="small" @click="handleDetail(scope.row)" type="primary" plain>详情</el-button>
             <el-button size="small" @click="handleEdit(scope.row)">编辑</el-button>
-            <el-button size="small" type="info" @click="handleManageBadges(scope.row)">徽章</el-button>
             <el-button
               size="small"
               type="danger"
@@ -137,11 +106,6 @@
       @edit="handleEdit"
     />
 
-    <UserBadgeManager
-      v-model:visible="badgeDialogVisible"
-      :user="currentUser"
-      @refresh="fetchUsers"
-    />
   </div>
 </template>
 
@@ -151,12 +115,10 @@ import { Search } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import api from '@/utils/api';
 import { formatRole as utilFormatRole, formatId } from '@/utils/format';
-import { SERVER_BASE_URL } from '@/config';
 
 // Components
 import UserEditDialog from '@/components/user/UserEditDialog.vue';
 import UserDetailDialog from '@/components/user/UserDetailDialog.vue';
-import UserBadgeManager from '@/components/user/UserBadgeManager.vue';
 
 // 加载状态
 const loading = ref(false);
@@ -227,9 +189,8 @@ const editFormRules = {
   ]
 };
 
-// 详情和徽章管理
+// 用户详情
 const detailDialogVisible = ref(false);
-const badgeDialogVisible = ref(false);
 const currentUser = ref(null);
 
 // 初始化
@@ -245,25 +206,12 @@ const fetchUsers = async () => {
       page: currentPage.value,
       limit: pageSize.value,
       query: searchQuery.value,
-      status: 'active',  // 只显示已激活的用户，过滤掉待审核用户
-      includeBadges: true  // 添加参数，表示需要包含用户标签信息
+      status: 'active' // 只显示已激活的用户，过滤掉待审核用户
     });
 
     if (response.success) {
       userList.value = response.data.items || [];
       total.value = response.data.total || 0;
-
-      // 确保每个用户对象都有badges属性，即使为空数组
-      userList.value.forEach(user => {
-        if (!user.badges) {
-          user.badges = [];
-        }
-        // 初始化私信权限字段
-        const allowMessage = user.settings?.privacy?.allowMessage;
-        user.allowMessage = allowMessage !== undefined ? allowMessage : true;
-        // 初始化加载状态
-        user.messageSettingLoading = false;
-      });
     } else {
       ElMessage.error(response.message || '获取用户列表失败');
     }
@@ -377,8 +325,6 @@ const saveUser = async () => {
       updateData.password = editForm.value.password.trim();
     }
     
-    console.log('提交的更新数据:', updateData);
-    
     const res = await api.users.update(editForm.value.id, updateData);
     
     if (res.success) {
@@ -445,54 +391,6 @@ const handleDetail = async (row) => {
   }
 };
 
-// 处理管理用户徽章
-const handleManageBadges = (row) => {
-  currentUser.value = row;
-  badgeDialogVisible.value = true;
-};
-
-// 处理私信权限切换
-const handleToggleMessagePermission = async (user) => {
-  try {
-    // 设置加载状态
-    user.messageSettingLoading = true;
-    
-    // 准备更新数据
-    const settings = {
-      privacy: {
-        ...(user.settings?.privacy || {}),
-        allowMessage: user.allowMessage
-      }
-    };
-    
-    // 调用API更新用户设置
-    const response = await api.users.update(user.id, { settings });
-    
-    if (response.success) {
-      ElMessage.success(`已${user.allowMessage ? '允许' : '禁止'}用户接收私信`);
-      // 更新本地数据
-      if (!user.settings) {
-        user.settings = {};
-      }
-      if (!user.settings.privacy) {
-        user.settings.privacy = {};
-      }
-      user.settings.privacy.allowMessage = user.allowMessage;
-    } else {
-      // 失败时恢复开关状态
-      user.allowMessage = !user.allowMessage;
-      ElMessage.error(response.message || '更新私信权限失败');
-    }
-  } catch (error) {
-    console.error('更新私信权限错误:', error);
-    // 失败时恢复开关状态
-    user.allowMessage = !user.allowMessage;
-    ElMessage.error('更新私信权限失败，请稍后再试');
-  } finally {
-    // 清除加载状态
-    user.messageSettingLoading = false;
-  }
-};
 </script>
 
 <style scoped>
@@ -504,6 +402,8 @@ const handleToggleMessagePermission = async (user) => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .card-header h3 {
@@ -511,13 +411,8 @@ const handleToggleMessagePermission = async (user) => {
   font-size: 18px;
 }
 
-.search-container {
-  display: flex;
-  align-items: center;
-}
-
 .search-input {
-  width: 300px;
+  width: min(100%, 300px);
 }
 
 /* 用户ID显示样式 */
@@ -578,30 +473,4 @@ const handleToggleMessagePermission = async (user) => {
   justify-content: center;
 }
 
-.badge-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.badge-item {
-  margin-right: 4px;
-  margin-bottom: 4px;
-}
-
-.no-badges {
-  color: #909399;
-  font-size: 13px;
-}
-
-/* 表格自适应优化 */
-:deep(.el-table) {
-  table-layout: auto;
-}
-
-:deep(.el-table .el-table__cell) {
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
-}
 </style>

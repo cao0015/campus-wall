@@ -69,8 +69,6 @@
           <el-tag type="" class="stat-tag">评论: {{ user.stats.commentCount || 0 }}</el-tag>
           <el-tag type="info" class="stat-tag">点赞: {{ user.stats.likeCount || 0 }}</el-tag>
           <el-tag type="warning" class="stat-tag">收藏: {{ user.stats.favoriteCount || 0 }}</el-tag>
-          <el-tag type="primary" class="stat-tag">关注: {{ user.stats.followCount || 0 }}</el-tag>
-          <el-tag type="danger" class="stat-tag">粉丝: {{ user.stats.fansCount || 0 }}</el-tag>
         </div>
       </el-descriptions-item>
       <el-descriptions-item label="角色">

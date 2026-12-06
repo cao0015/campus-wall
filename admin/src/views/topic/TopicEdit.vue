@@ -31,7 +31,7 @@
         <el-form-item label="封面图" prop="coverImage">
           <el-upload
             class="avatar-uploader"
-            action="http://localhost:12349/api/upload"
+            :action="uploadUrl"
             :headers="uploadHeaders"
             name="file"
             :show-file-list="false"
@@ -82,6 +82,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus } from '@element-plus/icons-vue';
 import api from '@/utils/api';
+import { API_BASE_URL } from '@/config';
 
 export default {
   name: 'TopicEdit',
@@ -242,6 +243,7 @@ export default {
       rules,
       loading,
       uploadHeaders,
+      uploadUrl: `${API_BASE_URL}/upload`,
       submitForm,
       handleUploadSuccess,
       handleUploadError,
@@ -318,4 +320,4 @@ export default {
   display: flex;
   gap: 10px;
 }
-</style> 
+</style>

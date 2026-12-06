@@ -38,6 +38,7 @@ export const useUserStore = defineStore("user", {
       this.userInfo = userInfo;
       // 虽然持久化插件会自动处理，但为保险起见，也手动写入一次关键的token
       uni.setStorageSync("token", token);
+      uni.$emit("userLoggedIn");
     },
 
     // 从API获取用户个人资料
@@ -68,6 +69,7 @@ export const useUserStore = defineStore("user", {
       this.token = null;
       this.userInfo = null;
       uni.removeStorageSync("token");
+      uni.removeStorageSync("userInfo");
       // 触发一个全局事件，通知其他部分（如WebSocket）断开连接
       uni.$emit("userLoggedOut");
     },

@@ -1,5 +1,6 @@
 const { Message, User, Post, Comment, MessageRead, sequelize } = require('../models');
-const { Op, literal, fn, col } = require('sequelize');
+const { Op, fn, col } = require('sequelize');
+const { INTERACTION_TYPES, NOTIFICATION_TYPES } = require('../constants/notification-types');
 const logger = require('../../config/logger');
 
 /**
@@ -22,6 +23,7 @@ class MessageRepository {
       const result = {
         id: message.id,
         type: message.type,
+        sub_type: message.sub_type,
         title: message.title,
         content: message.content,
         sender_id: message.sender_id,
@@ -48,7 +50,7 @@ class MessageRepository {
    */
   async findById(id) {
     return await Message.findOne({
-      where: { id },
+      where: { id, type: { [Op.in]: NOTIFICATION_TYPES } },
       attributes: ['id', 'type', 'sub_type', 'title', 'content', 'sender_id', 'receiver_id', 'post_id', 'comment_id', 'is_read', 'createdAt', 'updatedAt'],
       include: [
         {
@@ -91,32 +93,17 @@ class MessageRepository {
       endDate = null
     } = options;
 
-    // 构建查询条件：包含用户消息和系统消息
-    const where = {
-      [Op.or]: [
-        { receiver_id: userId }, // 用户的个人消息
-        { type: 'system' }        // 系统消息对所有用户可见
-      ]
-    };
-
-    // 是否已读（只对用户个人消息有效，系统消息已读状态是独立的）
+    const interactionTypes = type && type !== 'interactive' ? [type] : INTERACTION_TYPES;
+    const interactions = { receiver_id: userId, type: { [Op.in]: interactionTypes } };
+    const system = { type: 'system' };
     if (isRead !== null) {
-      where[Op.or][0].is_read = isRead; // 只对用户消息应用已读筛选
+      interactions.is_read = isRead;
+      system['$messageReads.id$'] = isRead ? { [Op.ne]: null } : null;
     }
 
-    // 消息类型
-    if (type) {
-      if (type === 'system') {
-        // 如果只要系统消息，移除用户消息条件
-        delete where[Op.or];
-        where.type = 'system';
-      } else {
-        // 如果要特定类型的非系统消息，移除系统消息条件
-        delete where[Op.or];
-        where.receiver_id = userId;
-      where.type = type;
-      }
-    }
+    const where = type === 'system' ? system
+      : type ? interactions
+      : { [Op.or]: [interactions, system] };
 
     // 时间范围
     if (startDate && endDate) {
@@ -137,7 +124,10 @@ class MessageRepository {
       where,
       limit: pageSize,
       offset: (page - 1) * pageSize,
-      order: [['created_at', 'DESC']],
+      order: [['created_at', 'DESC'], ['id', 'DESC']],
+      // 每个用户对同一系统通知最多一条阅读记录，可以直接分页。
+      subQuery: false,
+      distinct: true,
       attributes: ['id', 'type', 'sub_type', 'title', 'content', 'sender_id', 'receiver_id', 'post_id', 'comment_id', 'is_read', 'createdAt', 'updatedAt'],
       include: [
         {
@@ -171,7 +161,7 @@ class MessageRepository {
       
       // 对于系统消息，检查用户的个人阅读状态
       if (message.type === 'system') {
-        isRead = message.messageReads && message.messageReads.length > 0;
+        isRead = Boolean(message.messageReads?.length);
       }
       
       return {
@@ -198,7 +188,7 @@ class MessageRepository {
   async markAsRead(id) {
     const result = await Message.update(
       { is_read: true },
-      { where: { id } }
+      { where: { id, is_read: false, type: { [Op.in]: INTERACTION_TYPES } } }
     );
     return result[0] > 0;
   }
@@ -216,28 +206,14 @@ class MessageRepository {
       return await this.markSystemMessagesAsRead(userId, ids);
     }
     
-    // 非系统消息：更新消息表的 is_read 字段
     const where = {
       receiver_id: userId,
-      is_read: false
+      is_read: false,
+      type: { [Op.in]: type && type !== 'interactive' ? [type] : INTERACTION_TYPES }
     };
 
-    // 如果指定了类型（非系统消息）
-    if (type) {
-      where.type = type;
-    }
-    // 否则如果指定了ID数组，按ID标记
-    else if (ids && ids.length > 0) {
-      where.id = {
-        [Op.in]: ids
-      };
-    }
-    // 如果都没指定，则标记所有非系统消息为已读
-    else {
-      // 排除系统消息
-      where.type = {
-        [Op.ne]: 'system'
-      };
+    if (ids.length > 0) {
+      where.id = { [Op.in]: ids };
     }
 
     const result = await Message.update(
@@ -245,7 +221,8 @@ class MessageRepository {
       { where }
     );
 
-    return result[0];
+    const systemCount = type ? 0 : await this.markSystemMessagesAsRead(userId, ids);
+    return result[0] + systemCount;
   }
 
   /**
@@ -314,7 +291,7 @@ class MessageRepository {
    * @returns {Promise<Boolean>} 是否成功删除
    */
   async delete(id) {
-    const result = await Message.destroy({ where: { id } });
+    const result = await Message.destroy({ where: { id, type: { [Op.in]: INTERACTION_TYPES } } });
     return result > 0;
   }
 
@@ -325,7 +302,7 @@ class MessageRepository {
    * @returns {Promise<Number>} 删除的消息数量
    */
   async deleteMultiple(userId, ids = []) {
-    const where = { receiver_id: userId };
+    const where = { receiver_id: userId, type: { [Op.in]: INTERACTION_TYPES } };
 
     if (ids && ids.length > 0) {
       where.id = {
@@ -336,313 +313,45 @@ class MessageRepository {
     return await Message.destroy({ where });
   }
 
-  /**
-   * 获取用户未读消息数量
-   * @param {String} userId 用户ID
-   * @param {String} type 消息类型，可选
-   * @returns {Promise<Number>} 未读消息数量
-   */
-  async countUnread(userId, type = null) {
-    if (type === 'system') {
-      // 系统消息的未读计数：所有系统消息 - 用户已读的系统消息
-      const totalSystemMessages = await Message.count({
-        where: { type: 'system' }
-      });
-      
-      const readSystemMessages = await MessageRead.count({
+  async countUnreadSystemMessages(userId) {
+    const [total, read] = await Promise.all([
+      Message.count({ where: { type: 'system' } }),
+      MessageRead.count({
         where: { user_id: userId },
-        include: [{
-          model: Message,
-          as: 'message',
-          where: { type: 'system' },
-          attributes: []
-        }]
-      });
-      
-      const unreadCount = totalSystemMessages - readSystemMessages;
-      
-      logger.info(`📊 [MessageRepository] 用户 ${userId} 系统消息未读计数详情:`, {
-        totalSystemMessages,
-        readSystemMessages,
-        unreadCount
-      });
-      
-      return unreadCount;
-    } else if (type) {
-      // 特定类型的非系统消息
-      return await Message.count({
-        where: {
-          receiver_id: userId,
-          type: type,
-          is_read: false
-        }
-      });
-    } else {
-      // 总未读计数：用户个人消息 + 系统消息
-      const personalUnread = await Message.count({
-        where: {
-          receiver_id: userId,
-          is_read: false
-        }
-      });
-      
-      const systemUnread = await this.countUnread(userId, 'system');
-      
-      return personalUnread + systemUnread;
-    }
+        include: [{ model: Message, as: 'message', where: { type: 'system' }, attributes: [] }]
+      })
+    ]);
+    return Math.max(0, total - read);
   }
 
-  /**
-   * 获取私信对话列表（会话列表）
-   * @param {String} userId 用户ID
-   * @param {Object} options 查询选项
-   * @returns {Promise<Object>} 分页结果
-   */
-  async findPrivateConversations(userId, options = {}) {
-    const { page = 1, pageSize = 20 } = options;
-
-    // 先获取所有与当前用户相关的私信，按对话用户分组
-    const conversations = await Message.findAll({
-      where: {
-        type: 'private',
-        [Op.or]: [
-          { sender_id: userId },
-          { receiver_id: userId }
-        ]
-      },
-      attributes: [
-        [literal(`CASE WHEN sender_id = ${sequelize.escape(userId)} THEN receiver_id ELSE sender_id END`), 'conversation_user_id'],
-        [fn('MAX', col('created_at')), 'last_message_time']
-      ],
-      group: [literal(`CASE WHEN sender_id = ${sequelize.escape(userId)} THEN receiver_id ELSE sender_id END`)],
-      order: [[fn('MAX', col('created_at')), 'DESC']],
-      limit: pageSize,
-      offset: (page - 1) * pageSize,
-      raw: true
-    });
-
-    // 获取每个对话的详细信息
-    const conversationDetails = [];
-    for (const conv of conversations) {
-      // 获取最新一条消息
-      const latestMessage = await Message.findOne({
-        where: {
-          type: 'private',
-          [Op.or]: [
-            { sender_id: userId, receiver_id: conv.conversation_user_id },
-            { sender_id: conv.conversation_user_id, receiver_id: userId }
-          ]
-        },
-        order: [['created_at', 'DESC']],
-        attributes: ['id', 'content', 'sender_id', 'is_read', 'createdAt'],
-        include: [
-          {
-            model: User,
-            as: 'sender',
-            attributes: ['id', 'username', 'nickname', 'avatar']
-          }
-        ]
-      });
-
-      // 获取对话用户信息
-      const conversationUser = await User.findByPk(conv.conversation_user_id, {
-        attributes: ['id', 'username', 'nickname', 'avatar']
-      });
-
-      // 获取未读消息数
-      const unreadCount = await Message.count({
-        where: {
-          type: 'private',
-          sender_id: conv.conversation_user_id,
-      receiver_id: userId,
-      is_read: false
-        }
-      });
-
-      if (latestMessage && conversationUser) {
-        conversationDetails.push({
-          conversationUserId: conv.conversation_user_id,
-          user: conversationUser,
-          lastMessage: {
-            id: latestMessage.id,
-            content: latestMessage.content,
-            createdAt: latestMessage.createdAt,  // 使用下划线命名保持一致
-            is_read: latestMessage.is_read,
-            sender_id: latestMessage.sender_id,
-            isSentByMe: latestMessage.sender_id === userId
-          },
-          unreadCount
-        });
-      }
+  async countUnread(userId, type) {
+    if (type === 'system') {
+      return this.countUnreadSystemMessages(userId);
     }
 
-    // 获取总对话数量
-    const totalConversationsResult = await Message.findAll({
-      where: {
-        type: 'private',
-        [Op.or]: [
-          { sender_id: userId },
-          { receiver_id: userId }
-        ]
-      },
-      attributes: [
-        [literal(`CASE WHEN sender_id = ${sequelize.escape(userId)} THEN receiver_id ELSE sender_id END`), 'conversation_user_id']
-      ],
-      group: [literal(`CASE WHEN sender_id = ${sequelize.escape(userId)} THEN receiver_id ELSE sender_id END`)],
-      raw: true
+    const types = type === 'interactive' ? INTERACTION_TYPES : [type];
+    return Message.count({
+      where: { receiver_id: userId, type: { [Op.in]: types }, is_read: false }
     });
-
-    const total = totalConversationsResult.length;
-
-    return {
-      list: conversationDetails,
-      pagination: {
-        page: parseInt(page, 10),
-        pageSize: parseInt(pageSize, 10),
-        total
-      }
-    };
   }
 
-  /**
-   * 获取与特定用户的私信对话记录
-   * @param {String} userId 当前用户ID
-   * @param {String} targetUserId 目标用户ID
-   * @param {Object} options 查询选项
-   * @returns {Promise<Object>} 分页结果
-   */
-  async findPrivateConversation(userId, targetUserId, options = {}) {
-    const { page = 1, pageSize = 20 } = options;
+  async getUnreadSummary(userId) {
+    const [interactions, system] = await Promise.all([
+      Message.findAll({
+        where: { receiver_id: userId, is_read: false, type: { [Op.in]: INTERACTION_TYPES } },
+        attributes: ['type', [fn('COUNT', col('id')), 'count']],
+        group: ['type'],
+        raw: true
+      }),
+      this.countUnreadSystemMessages(userId)
+    ]);
 
-    logger.info('🔍 [MessageRepository] 查询私信对话:', {
-      userId, 
-      targetUserId, 
-      page, 
-      pageSize
-    });
-
-    const { rows, count } = await Message.findAndCountAll({
-      where: {
-        type: 'private',
-        [Op.or]: [
-          { sender_id: userId, receiver_id: targetUserId },
-          { sender_id: targetUserId, receiver_id: userId }
-        ]
-      },
-      limit: pageSize,
-      offset: (page - 1) * pageSize,
-      order: [['created_at', 'DESC']], // 按时间降序排列，获取最新的消息
-      // 移除 attributes 限制，让 Sequelize 返回所有字段（包括时间戳）
-      include: [
-        {
-          model: User,
-          as: 'sender',
-          attributes: ['id', 'username', 'nickname', 'avatar']
-        }
-      ]
-    });
-
-    logger.info(`📊 [MessageRepository] 查询结果: 找到 ${rows.length} 条消息，总计 ${count} 条`);
-    
-    if (rows.length > 0) {
-      logger.info('📝 [MessageRepository] 最新消息样例:', {
-        id: rows[rows.length - 1].id,
-        createdAt: rows[rows.length - 1].createdAt,
-        sender_id: rows[rows.length - 1].sender_id
-      });
+    const byType = Object.fromEntries(INTERACTION_TYPES.map(type => [type, 0]));
+    for (const { type, count } of interactions) {
+      byType[type] = Number(count);
     }
-
-    // 格式化消息数据 - 使用下划线命名保持与前端一致
-    const formattedMessages = rows.map((message, index) => {
-      
-      return {
-        id: message.id,
-        content: message.content,
-        sender_id: message.sender_id,   // 使用下划线命名
-        receiver_id: message.receiver_id, // 使用下划线命名
-        type: 'private',
-        is_read: message.is_read,
-        createdAt: message.createdAt || message.createdAt || message.getDataValue?.('createdAt') || message.getDataValue?.('createdAt'),  // 多种方式尝试获取时间戳
-        sender: message.sender ? {
-          id: message.sender.id,
-          username: message.sender.username,
-          nickname: message.sender.nickname,
-          avatar: message.sender.avatar
-        } : null
-      };
-    });
-
-    return {
-      list: formattedMessages,
-      pagination: {
-        page: parseInt(page, 10),
-        pageSize: parseInt(pageSize, 10),
-        total: count
-      }
-    };
-  }
-
-  /**
-   * 通用条件查询方法
-   * @param {Object} options 查询选项
-   * @returns {Promise<Object>} 查询结果
-   */
-  async findByCondition(options = {}) {
-    const {
-      page = 1,
-      pageSize = 20,
-      where = {},
-      order = [['created_at', 'DESC']],
-      include = []
-    } = options;
-
-    // 默认包含发送者信息
-    const defaultInclude = [
-      {
-        model: User,
-        as: 'sender',
-        attributes: ['id', 'username', 'nickname', 'avatar']
-      }
-    ];
-
-    const { rows, count } = await Message.findAndCountAll({
-      where,
-      limit: pageSize,
-      offset: (page - 1) * pageSize,
-      order,
-      attributes: ['id', 'type', 'sub_type', 'title', 'content', 'sender_id', 'receiver_id', 'post_id', 'comment_id', 'is_read', 'createdAt', 'updatedAt'],
-      include: include.length > 0 ? include : defaultInclude
-    });
-
-    return {
-      list: rows,
-      pagination: {
-        page: parseInt(page, 10),
-        pageSize: parseInt(pageSize, 10),
-        total: count
-      }
-    };
-  }
-  /**
-   * 标记私信对话为已读
-   * @param {String} receiverId 接收者ID（当前用户）
-   * @param {String} senderId 发送者ID（对话的另一方）
-   * @returns {Promise<Number>} 标记的消息数量
-   */
-  async markPrivateConversationAsRead(receiverId, senderId) {
-    const result = await Message.update(
-      { is_read: true },
-      {
-        where: {
-          type: 'private',
-          receiver_id: receiverId,
-          sender_id: senderId,
-          is_read: false
-        }
-      }
-    );
-
-    return result[0];
+    byType.system = system;
+    return { count: Object.values(byType).reduce((sum, count) => sum + count, 0), byType };
   }
 
   /**
@@ -959,4 +668,4 @@ class MessageRepository {
   }
 }
 
-module.exports = new MessageRepository(); 
+module.exports = new MessageRepository();

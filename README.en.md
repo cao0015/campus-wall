@@ -2,7 +2,7 @@
   <h1 align="center">🏫 Campus Wall</h1>
   <p align="center">
     <strong>All-in-One Campus Social Platform</strong><br>
-    Posts · Topics · Events · Real-time Messaging
+    Posts · Topics · Events · Notifications
   </p>
   <p align="center">
     English | <a href="./README.md">中文</a>
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white" alt="Node.js">
+  <img src="https://img.shields.io/badge/Node.js-22-339933?logo=node.js&logoColor=white" alt="Node.js">
   <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vue.js&logoColor=white" alt="Vue 3">
   <img src="https://img.shields.io/badge/uni--app-3.0-2B9939" alt="uni-app">
   <img src="https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white" alt="MySQL">
@@ -37,7 +37,7 @@ The platform supports **multi-platform deployment**:
 | 📱 **Multi-platform** | One codebase compiles to WeChat/Alipay/H5/App and more |
 | 🔐 **Secure** | JWT auth, rate limiting, XSS protection, SQL injection prevention |
 | 📊 **Data Visualization** | ECharts-powered analytics dashboard |
-| 🔄 **Real-time** | WebSocket-powered messaging and notifications |
+| 🔄 **Real-time** | Real-time notifications over WebSocket |
 | 🎨 **Modern UI** | Beautiful design with responsive layouts |
 
 ---
@@ -64,8 +64,6 @@ The platform supports **multi-platform deployment**:
 - Comments with nested replies
 - Likes (posts/comments)
 - Favorites management
-- User following/followers
-- Mutual follows
 
 </td>
 </tr>
@@ -74,8 +72,7 @@ The platform supports **multi-platform deployment**:
 
 **📨 Messaging**
 - System notifications
-- Interaction messages (likes/comments/follows)
-- Private chat (WebSocket real-time)
+- Interaction notifications (likes, comments, replies, and favorites)
 - Read status tracking
 
 </td>
@@ -106,7 +103,7 @@ The platform supports **multi-platform deployment**:
 **🔍 Discovery & Search**
 - Global search (posts/users/topics)
 - Search history
-- Trending topics
+- Discover page: trending topics only
 - Recommended posts
 - Homepage carousel
 
@@ -146,7 +143,6 @@ The platform supports **multi-platform deployment**:
 - Category management
 - User tag management
 - Banner management
-- Badge system configuration
 
 </td>
 <td>
@@ -164,7 +160,6 @@ The platform supports **multi-platform deployment**:
 ### Special Features
 
 - **🎭 Emoji System** - Custom emoji packs, favorites, usage history
-- **🏅 Badge System** - Achievement badges, manual grant/revoke
 - **📊 Hot Comment Algorithm** - Smart sorting based on interaction data
 - **🔔 Real-time Push** - Instant WebSocket message delivery
 
@@ -176,7 +171,7 @@ The platform supports **multi-platform deployment**:
 
 | Category | Technology |
 |----------|------------|
-| **Runtime** | Node.js 18+ |
+| **Runtime** | Node.js 22 |
 | **Framework** | Express 4.18 |
 | **ORM** | Sequelize 6.35 |
 | **Database** | MySQL 8.0 |
@@ -227,7 +222,7 @@ Campus-Wall/
 │   │   ├── services/           # Service Layer - Business Logic
 │   │   │   └── admin/          # Admin Services
 │   │   ├── repositories/       # Data Access Layer
-│   │   ├── models/             # Sequelize Models (28)
+│   │   ├── models/             # Sequelize Models
 │   │   ├── routes/             # Route Definitions (24 modules)
 │   │   │   └── admin/          # Admin Routes
 │   │   ├── middlewares/        # Middleware (Auth/Validation/Error)
@@ -237,12 +232,12 @@ Campus-Wall/
 │   ├── scripts/                # Utility Scripts
 │   ├── uploads/                # Upload Directory
 │   └── docs/
-│       ├── api/                # API Documentation (21)
+│       ├── api/                # API Documentation
 │       └── guides/             # Usage Guides
 │
 ├── admin/                      # Vue 3 Admin Dashboard
 │   └── src/
-│       ├── views/              # Page Components (29)
+│       ├── views/              # Page Components
 │       ├── components/         # Shared Components
 │       ├── api/                # API Wrappers
 │       ├── stores/             # Pinia Stores
@@ -250,7 +245,7 @@ Campus-Wall/
 │
 ├── uni-APP/                    # uni-app Mobile App
 │   └── src/
-│       ├── pages/              # Pages (36)
+│       ├── pages/              # Pages
 │       ├── components/         # Shared Components
 │       ├── api/                # API Wrappers
 │       ├── stores/             # Pinia Stores
@@ -275,10 +270,10 @@ Campus-Wall/
 
 | Dependency | Version | Description |
 |------------|---------|-------------|
-| Node.js | >= 18.0.0 | LTS version recommended |
+| Node.js | 22 | Recommended for builds and tests |
 | MySQL | >= 8.0 | Database |
 | Redis | >= 6.0 | Cache and sessions |
-| npm/pnpm | Latest | Package manager |
+| npm | Included with Node.js | Package manager |
 
 ### 1. Clone the Repository
 
@@ -287,100 +282,49 @@ git clone https://github.com/syj925/-.git campus-wall
 cd campus-wall
 ```
 
-### 2. Start Backend Server
+### 2. Start the Backend
+
+Create a new empty database in MySQL (for example, `campus_wall`) and start Redis. From the repository root:
 
 ```bash
 cd server
-
-# Install dependencies
-npm install
-
-# Configure environment
+npm ci
 cp .env.example .env
-# Edit .env file with your database settings
-
-# Start in development mode (hot reload)
-npm run dev
-
-# Server runs at http://localhost:3000
 ```
 
-<details>
-<summary>📄 .env Configuration Example</summary>
+In `server/.env`, set `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD`, the Redis connection settings, and a randomly generated `JWT_SECRET`. For a new installation, also set `INIT_ADMIN_EMAIL`, `INIT_ADMIN_PASSWORD` (12–30 characters), and optionally `INIT_ADMIN_USERNAME` (defaults to `admin`). There is no default password.
 
-```env
-# Server Config
-PORT=3000
-NODE_ENV=development
-
-# Database Config
-DB_HOST=localhost
-DB_PORT=3306
-DB_NAME=campus_wall
-DB_USER=root
-DB_PASSWORD=your_password
-
-# Redis Config
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_PASSWORD=
-
-# JWT Config
-JWT_SECRET=your_jwt_secret_key
-JWT_EXPIRES_IN=7d
-
-# File Upload
-UPLOAD_PATH=./uploads
-MAX_FILE_SIZE=10485760
+```bash
+npm run init-db     # Fresh empty database only: create tables and the first admin
+npm run dev         # Defaults to http://localhost:3000
 ```
 
-</details>
+Remove `INIT_ADMIN_PASSWORD` from the environment file after initialization. For an existing installation, keep the existing accounts and data, and back up the database before upgrading.
 
-### 3. Start Admin Dashboard
+### 3. Start the Admin Dashboard
+
+In a separate terminal, from the repository root:
 
 ```bash
 cd admin
-
-# Install dependencies
-npm install
-
-# Start in development mode
+npm ci
 npm run dev
-
-# Dashboard runs at http://localhost:8888
 ```
 
-### 4. Start Mobile App
+Open [http://localhost:8888](http://localhost:8888) and sign in with the administrator credentials you configured. Vite development and preview proxy `/api`, `/uploads`, and `/ws` to `http://127.0.0.1:3000` by default. Set `ADMIN_PROXY_TARGET` in `admin/.env.local` if the backend is elsewhere.
+
+### 4. Start the Mobile App
+
+In a separate terminal, from the repository root:
 
 ```bash
 cd uni-APP
-
-# Install dependencies
-npm install
-
-# H5 Development
-npm run dev:h5
-# Runs at http://localhost:5173
-
-# WeChat Mini Program
-npm run dev:mp-weixin
-# Open dist/dev/mp-weixin in WeChat DevTools
-
-# Other Platforms
-npm run dev:mp-alipay     # Alipay Mini Program
-npm run dev:mp-baidu      # Baidu Mini Program
-npm run dev:mp-toutiao    # Douyin Mini Program
-npm run dev:mp-qq         # QQ Mini Program
-npm run dev:mp-harmony    # HarmonyOS
+npm ci --legacy-peer-deps
+npm run dev:h5         # The terminal prints the URL
+npm run dev:mp-weixin  # Open dist/dev/mp-weixin in WeChat DevTools
 ```
 
-### 5. Default Credentials
-
-| Role | Username | Password |
-|------|----------|----------|
-| Admin | admin | admin123 |
-
-> ⚠️ **Security Note**: Change default password in production!
+Run the development command for the target you need. In `uni-APP/.env.local`, set `VITE_SERVER_URL` to the backend origin without `/api` (for example, `http://localhost:3000` for local H5). A server address saved in the app takes precedence. A physical device needs a reachable backend; for a WeChat release, register the allowed HTTPS domain in the mini program console.
 
 ---
 
@@ -397,14 +341,13 @@ Backend API documentation is located in `server/docs/api/`:
 | User | [02-user.md](./server/docs/api/02-user.md) | User info, profile |
 | Post | [03-post.md](./server/docs/api/03-post.md) | Create, list, detail |
 | Comment | [04-comment.md](./server/docs/api/04-comment.md) | Comments, replies |
-| Interaction | [05-interaction.md](./server/docs/api/05-interaction.md) | Like, favorite, follow |
-| Message | [06-message.md](./server/docs/api/06-message.md) | Notifications, private messages |
+| Interaction | [05-interaction.md](./server/docs/api/05-interaction.md) | Likes and favorites |
+| Message | [06-message.md](./server/docs/api/06-message.md) | System and interaction notifications |
 | Topic | [07-topic.md](./server/docs/api/07-topic.md) | Topics list, detail |
 | Category | [08-category.md](./server/docs/api/08-category.md) | Content categories |
 | Search | [09-search.md](./server/docs/api/09-search.md) | Global search |
 | Upload | [10-upload.md](./server/docs/api/10-upload.md) | File upload |
 | Event | [11-event.md](./server/docs/api/11-event.md) | Events, registration |
-| Badge | [12-badge.md](./server/docs/api/12-badge.md) | User badges |
 | Banner | [13-banner.md](./server/docs/api/13-banner.md) | Homepage carousel |
 | Tag | [14-tag.md](./server/docs/api/14-tag.md) | User tags |
 | Emoji | [15-emoji.md](./server/docs/api/15-emoji.md) | Emoji packs |
@@ -423,144 +366,36 @@ Backend API documentation is located in `server/docs/api/`:
 
 ## 🚢 Production Deployment
 
-### Option 1: Docker Compose (Recommended)
+Configure MySQL, Redis, and the backend environment as described in Quick Start. Initialize a new empty database once. Set `NODE_ENV=production`, run `npm ci --omit=dev` and `npm start` from `server`, and keep the service running with a process supervisor.
 
-<details>
-<summary>📄 docker-compose.yml</summary>
-
-```yaml
-version: '3.8'
-
-services:
-  # MySQL Database
-  mysql:
-    image: mysql:8.0
-    container_name: campus-wall-mysql
-    restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
-      MYSQL_DATABASE: campus_wall
-      TZ: Asia/Shanghai
-    volumes:
-      - mysql_data:/var/lib/mysql
-    ports:
-      - "3306:3306"
-
-  # Redis Cache
-  redis:
-    image: redis:6-alpine
-    container_name: campus-wall-redis
-    restart: unless-stopped
-    volumes:
-      - redis_data:/data
-    ports:
-      - "6379:6379"
-
-  # Backend API
-  server:
-    build:
-      context: ./server
-      dockerfile: Dockerfile
-    container_name: campus-wall-server
-    restart: unless-stopped
-    depends_on:
-      - mysql
-      - redis
-    environment:
-      NODE_ENV: production
-      DB_HOST: mysql
-      REDIS_HOST: redis
-      JWT_SECRET: ${JWT_SECRET}
-    volumes:
-      - ./server/uploads:/app/uploads
-    ports:
-      - "3000:3000"
-
-  # Admin Dashboard
-  admin:
-    image: nginx:alpine
-    container_name: campus-wall-admin
-    restart: unless-stopped
-    volumes:
-      - ./admin/dist:/usr/share/nginx/html
-    ports:
-      - "8888:80"
-
-volumes:
-  mysql_data:
-  redis_data:
-```
-
-</details>
-
-```bash
-# Build and start
-docker-compose up -d
-
-# View logs
-docker-compose logs -f server
-
-# Stop services
-docker-compose down
-```
-
-### Option 2: PM2 Deployment
-
-```bash
-# Install PM2 globally
-npm install -g pm2
-
-# Enter backend directory
-cd server
-
-# Install production dependencies
-npm install --production
-
-# Start with PM2
-pm2 start src/server.js --name campus-wall-api
-
-# Save process list
-pm2 save
-
-# Setup startup script
-pm2 startup
-```
-
-### Option 3: Nginx Reverse Proxy
-
-<details>
-<summary>📄 nginx.conf</summary>
+Run `npm ci` and `npm run build` from `admin`, then serve `admin/dist` over HTTPS. Production uses the same origin by default. Set the Nginx site root to the built directory, and add:
 
 ```nginx
-upstream campus_wall_api {
-    server 127.0.0.1:3000;
-    keepalive 64;
+location / {
+    try_files $uri $uri/ /index.html;
 }
 
-server {
-    listen 443 ssl http2;
-    server_name api.your-domain.com;
+location /api/ {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
 
-    ssl_certificate /path/to/cert.pem;
-    ssl_certificate_key /path/to/key.pem;
+location /uploads/ {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+}
 
-    location / {
-        proxy_pass http://campus_wall_api;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-
-    location /uploads {
-        alias /path/to/campus-wall/server/uploads;
-        expires 30d;
-    }
+location /ws {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
 }
 ```
 
-</details>
+For a separate backend domain, set `VITE_SERVER_URL` to its HTTPS origin without `/api` before building the admin dashboard and allow the dashboard origin on the backend. Set `VITE_SERVER_URL` separately for the mobile production build; use `npm run build:mp-weixin` for WeChat.
 
 ---
 
@@ -575,7 +410,7 @@ npm start              # Production mode
 npm run dev            # Development mode (nodemon)
 npm test               # Run Jest tests
 npm run lint           # ESLint check
-npm run seed-data      # Seed test data
+npm run init-db        # Initialize a fresh database
 npm run backup-db      # Backup database
 npm run clear-cache    # Clear Redis cache
 ```
@@ -610,16 +445,15 @@ See [AGENTS.md](./AGENTS.md) for complete coding guidelines.
 
 ## 🗄️ Data Models
 
-The project includes **28 data models**:
+Main application data models:
 
 | Module | Models | Description |
 |--------|--------|-------------|
-| **User** | User, Follow, UserTag, UserBadge, UserRejectionLog | Users and relationships |
+| **User** | User, UserTag, UserRejectionLog | Users and profile information |
 | **Content** | Post, PostImage, Comment, Like, Favorite | Posts and interactions |
 | **Category** | Category, Topic, Tag | Content classification |
-| **Message** | Message, MessageRead | Notifications and chat |
+| **Message** | Message, MessageRead | System and interaction notifications |
 | **Event** | Event, EventRegistration | Event registration |
-| **Badge** | Badge, UserBadge | Achievement system |
 | **Emoji** | Emoji, EmojiPack, EmojiVersion, EmojiFavorite, EmojiUsageHistory, UserEmojiPack, UserCustomEmoji | Emoji system |
 | **Other** | Banner, Setting, SearchHistory | System config |
 

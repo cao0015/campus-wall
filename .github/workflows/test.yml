@@ -17,7 +17,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: server/package-lock.json
       
@@ -27,8 +27,10 @@ jobs:
       
       - name: Run tests
         working-directory: server
-        run: npm test
-        continue-on-error: true
+        run: npm test -- --runInBand
+      - name: Lint server
+        working-directory: server
+        run: npm run lint
 
   test-admin:
     name: Admin Panel Tests
@@ -40,7 +42,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: admin/package-lock.json
       
@@ -62,7 +64,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: uni-APP/package-lock.json
       
@@ -73,6 +75,12 @@ jobs:
       - name: Run tests
         working-directory: uni-APP
         run: npm test
+      - name: Build H5
+        working-directory: uni-APP
+        run: npm run build:h5
+      - name: Build WeChat mini program
+        working-directory: uni-APP
+        run: npm run build:mp-weixin
 
   build-admin:
     name: Build Admin Panel
@@ -85,7 +93,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: admin/package-lock.json
       

@@ -8,7 +8,6 @@ const {
   SearchHistory,
   Like,
   Favorite,
-  Follow,
   sequelize
 } = require('../models');
 const statusCacheService = require('./status-cache.service');
@@ -46,8 +45,7 @@ class SearchService {
         const userResults = await this.searchUsers({
           keyword,
           page: 1,
-          pageSize: type === 'all' ? 5 : pageSize,
-          currentUserId: userId
+          pageSize: type === 'all' ? 5 : pageSize
         });
         results.users = userResults;
       }
@@ -193,7 +191,7 @@ class SearchService {
    * @param {Object} params 搜索参数
    * @returns {Promise<Object>} 搜索结果
    */
-  async searchUsers({ keyword, page, pageSize, currentUserId }) {
+  async searchUsers({ keyword, page, pageSize }) {
     try {
       const offset = (page - 1) * pageSize;
       
@@ -214,23 +212,6 @@ class SearchService {
         limit: pageSize,
         offset
       });
-
-      // 如果当前用户已登录，获取关注状态
-      if (currentUserId && rows.length > 0) {
-        const userIds = rows.map(user => user.id);
-        const follows = await Follow.findAll({
-          where: {
-            follower_id: currentUserId,
-            following_id: { [Op.in]: userIds }
-          }
-        });
-        
-        const followedUserIds = new Set(follows.map(follow => follow.following_id));
-        
-        rows.forEach(user => {
-          user.dataValues.isFollowed = followedUserIds.has(user.id);
-        });
-      }
 
       return {
         list: rows,

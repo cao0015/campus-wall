@@ -11,6 +11,7 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false
       },
       type: {
+        // Keep retired values in the schema so installations can retain historical rows.
         type: DataTypes.ENUM('comment', 'like', 'favorite', 'system', 'follow', 'mention', 'reply', 'private'),
         allowNull: false
       },
@@ -133,4 +134,4 @@ module.exports = (sequelize, DataTypes) => {
   };
 
   return Message;
-}; 
+};

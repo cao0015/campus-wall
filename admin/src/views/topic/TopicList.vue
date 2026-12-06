@@ -199,7 +199,7 @@
         <el-form-item label="封面图" prop="cover_image">
           <el-upload
             class="avatar-uploader"
-            action="http://localhost:12349/api/upload"
+            :action="`${API_BASE_URL}/upload`"
             :headers="uploadHeaders"
             name="file"
             :show-file-list="false"
@@ -337,6 +337,8 @@ import api from '../../utils/api';
 import SeoSettings from '../../components/SeoSettings.vue';
 import ReviewConfig from '../../components/ReviewConfig.vue';
 import { useUserStore } from '@/stores/user';
+import { API_BASE_URL } from '@/config';
+import { formatImageUrl } from '@/utils/format';
 
 // 格式化日期
 const formatDate = (dateString) => {
@@ -773,19 +775,7 @@ const isDisabledTopic = (status) => {
 
 // 获取话题封面图片URL
 const getTopicCoverImage = (topic) => {
-  const imageUrl = topic.cover_image || topic.coverImage || '';
-
-  // 检查是否为有效的图片URL（不为空且不只是空白字符）
-  if (!imageUrl || !imageUrl.trim()) {
-    return null;
-  }
-
-  // 如果是相对路径，转换为完整URL
-  if (imageUrl.startsWith('/')) {
-    return `http://localhost:3000${imageUrl}`;
-  }
-
-  return imageUrl;
+  return formatImageUrl(topic.cover_image || topic.coverImage) || null;
 };
 
 // 处理图片加载错误
@@ -1017,4 +1007,4 @@ const reviewImage = async (action) => {
   gap: 20px;
   margin-top: 20px;
 }
-</style> 
+</style>

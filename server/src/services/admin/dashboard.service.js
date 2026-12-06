@@ -1,4 +1,4 @@
-const { User, Post, Comment, Topic, Like, Favorite, Follow, Sequelize } = require('../../models');
+const { User, Post, Comment, Topic, Like, Favorite, Sequelize } = require('../../models');
 const { Op } = require('sequelize');
 const redisClient = require('../../utils/redis-client');
 const logger = require('../../../config/logger');

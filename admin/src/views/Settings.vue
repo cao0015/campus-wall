@@ -20,10 +20,6 @@
           <SettingsContent v-model="contentSettings" />
         </el-tab-pane>
         
-        <el-tab-pane label="消息设置" name="message">
-          <SettingsMessage v-model="messageSettings" />
-        </el-tab-pane>
-
         <el-tab-pane label="搜索设置" name="search">
           <SettingsSearch 
             v-model="searchSettings" 
@@ -62,7 +58,6 @@ import api from '@/utils/api';
 // Components
 import SettingsBasic from '@/components/settings/SettingsBasic.vue';
 import SettingsContent from '@/components/settings/SettingsContent.vue';
-import SettingsMessage from '@/components/settings/SettingsMessage.vue';
 import SettingsSearch from '@/components/settings/SettingsSearch.vue';
 import SettingsRecommendation from '@/components/settings/SettingsRecommendation.vue';
 import SettingsConfig from '@/components/settings/SettingsConfig.vue';
@@ -155,11 +150,6 @@ const userSettings = ref({
   avatarSizeLimit: 2
 });
 
-const messageSettings = ref({
-  enablePrivateMessage: true,
-  readDelaySeconds: 5
-});
-
 // Initialization
 onMounted(async () => {
   await fetchSettings();
@@ -243,18 +233,6 @@ const fetchSettings = async () => {
         }
       });
       
-      // Map message settings
-      Object.keys(messageSettings.value).forEach(key => {
-        if (res.data[key] !== undefined) {
-           if (typeof messageSettings.value[key] === 'boolean' && typeof res.data[key] === 'string') {
-             messageSettings.value[key] = res.data[key] === 'true';
-           } else if (typeof messageSettings.value[key] === 'number') {
-             messageSettings.value[key] = Number(res.data[key]);
-           } else {
-             messageSettings.value[key] = res.data[key];
-           }
-        }
-      });
     }
   } catch (error) {
     console.error('获取设置错误:', error);
@@ -295,7 +273,6 @@ const saveSettings = async () => {
       ...contentSettings.value,
       ...searchSettings.value,
       ...userSettings.value,
-      ...messageSettings.value,
       // Convert arrays/booleans to strings/JSON where needed for backend
       allowedImageTypes: JSON.stringify(contentSettings.value.allowedImageTypes),
       recommendContentTypes: JSON.stringify(searchSettings.value.recommendContentTypes),
@@ -311,7 +288,6 @@ const saveSettings = async () => {
       enableRecommendContent: String(searchSettings.value.enableRecommendContent),
       enableRegister: String(userSettings.value.enableRegister),
       requireUserAudit: String(userSettings.value.requireUserAudit),
-      enablePrivateMessage: String(messageSettings.value.enablePrivateMessage),
       enableSearchPageRecommend: String(recommendSettings.value.enableSearchPageRecommend)
     };
     

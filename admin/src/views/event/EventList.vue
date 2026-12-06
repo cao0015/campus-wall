@@ -339,7 +339,7 @@ import { ref, reactive, onMounted, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus, Delete } from '@element-plus/icons-vue';
 import api from '../../utils/api.js';
-import { formatDate as formatDateTime, formatId } from '../../utils/format';
+import { formatDate as formatDateTime, formatId, formatImageUrl as getImageDisplayUrl } from '../../utils/format';
 import { useRouter } from 'vue-router';
 import { useUserStore } from '@/stores/user';
 // 暂时注释掉API配置，先让基本功能工作
@@ -742,17 +742,6 @@ const handleUploadSuccess = (response) => {
   }
 };
 
-// 获取完整的图片显示URL
-const getImageDisplayUrl = (imageUrl) => {
-  if (!imageUrl) return '';
-  // 如果已经是完整URL，直接返回
-  if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
-    return imageUrl;
-  }
-  // 否则拼接服务器地址
-  return `http://localhost:3000${imageUrl}`;
-};
-
 // 获取组织者名称
 const getOrganizerName = (row) => {
   if (row.organizer) {
@@ -1083,4 +1072,4 @@ const handleDeleteEvent = async (row) => {
   background-color: #e6f7ff;
   color: #1890ff;
 }
-</style> 
+</style>

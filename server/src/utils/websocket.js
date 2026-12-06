@@ -320,13 +320,9 @@ class WebSocketService {
    */
   async _sendUnreadCount(userId) {
     try {
-      // 从Redis获取未读消息数量
-      const unreadCount = await redisClient.get(`unread:${userId}`) || 0;
-      
-      this.sendToUser(userId, {
-        type: 'unread_count',
-        count: parseInt(unreadCount, 10)
-      });
+      const messageService = require('../services/message.service');
+      const summary = await messageService.getUnreadSummary(userId);
+      this.sendToUser(userId, { type: 'unread_count', ...summary });
     } catch (error) {
       logger.error(`获取用户未读消息数量失败: ${error.message}`, { userId });
     }
@@ -357,6 +353,14 @@ class WebSocketService {
     } catch (error) {
       logger.error(`设置用户离线状态失败: ${error.message}`, { userId });
     }
+  }
+
+  hasConnection(userId) {
+    return this.clients.has(userId);
+  }
+
+  getConnectedUserIds() {
+    return [...this.clients.keys()];
   }
 
   /**
@@ -418,4 +422,4 @@ class WebSocketService {
 // 创建单例
 const webSocketService = new WebSocketService();
 
-module.exports = webSocketService; 
+module.exports = webSocketService;

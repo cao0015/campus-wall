@@ -34,30 +34,12 @@
       </view>
     </view>
     
-    <!-- 关注按钮 -->
-    <view class="user-action">
-      <view
-        v-if="!isCurrentUser"
-        class="follow-btn"
-        :class="{ 
-          followed: user.isFollowed,
-          loading: followLoading 
-        }"
-        @click.stop="handleFollow"
-      >
-        <text class="follow-text">
-          {{ followLoading ? '...' : (user.isFollowed ? '已关注' : '关注') }}
-        </text>
-      </view>
-    </view>
   </view>
 </template>
 
 <script>
 import { ensureAbsoluteUrl } from '@/utils/url'
-import api from '@/api'
 
-import { useUserStore } from '@/stores';
 
 export default {
   name: 'SearchUserCard',
@@ -69,8 +51,6 @@ export default {
   },
   data() {
     return {
-        userStore: useUserStore(),
-      followLoading: false,
       defaultAvatar: '/static/images/default-avatar.png'
     }
   },
@@ -79,10 +59,6 @@ export default {
       if (!this.user.avatar) return this.defaultAvatar
       return ensureAbsoluteUrl(this.user.avatar)
     },
-    isCurrentUser() {
-      const userInfo = this.userStore.userInfo
-      return userInfo && userInfo.id === this.user.id
-    }
   },
   methods: {
     handleClick() {
@@ -112,51 +88,6 @@ export default {
         'admin': '管理'
       }
       return roleTexts[role] || role
-    },
-    
-    async handleFollow() {
-      if (this.followLoading) return
-      
-      this.followLoading = true
-      
-      try {
-        if (this.user.isFollowed) {
-          // 取消关注
-          await api.follow.unfollow(this.user.id)
-          this.user.isFollowed = false
-          this.user.followersCount = Math.max(0, (this.user.followersCount || 0) - 1)
-          
-          uni.showToast({
-            title: '已取消关注',
-            icon: 'success'
-          })
-        } else {
-          // 关注
-          await api.follow.follow(this.user.id)
-          this.user.isFollowed = true
-          this.user.followersCount = (this.user.followersCount || 0) + 1
-          
-          uni.showToast({
-            title: '关注成功',
-            icon: 'success'
-          })
-        }
-        
-        // 触发关注状态变化事件
-        this.$emit('follow-change', {
-          userId: this.user.id,
-          isFollowed: this.user.isFollowed
-        })
-        
-      } catch (error) {
-        console.error('关注操作失败:', error)
-        uni.showToast({
-          title: error.message || '操作失败',
-          icon: 'none'
-        })
-      } finally {
-        this.followLoading = false
-      }
     }
   }
 }
@@ -286,43 +217,5 @@ export default {
     }
   }
   
-  .user-action {
-    flex-shrink: 0;
-    margin-left: 20rpx;
-    align-self: center;
-    
-    .follow-btn {
-      min-width: 100rpx;
-      height: 56rpx;
-      border-radius: 28rpx;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: linear-gradient(135deg, #5B8EF9 0%, #4facfe 100%);
-      transition: all 0.3s ease;
-      
-      .follow-text {
-        font-size: 24rpx;
-        color: #fff;
-        font-weight: 500;
-      }
-      
-      &.followed {
-        background: #f5f5f5;
-        
-        .follow-text {
-          color: #666;
-        }
-      }
-      
-      &.loading {
-        opacity: 0.6;
-      }
-      
-      &:active {
-        transform: scale(0.95);
-      }
-    }
-  }
 }
 </style>

@@ -3,7 +3,8 @@ const userRepository = require('../repositories/user.repository');
 const { StatusCodes } = require('http-status-codes');
 const { ErrorMiddleware } = require('../middlewares');
 const errorCodes = require('../constants/error-codes');
-const { WebSocketService, redisClient } = require('../utils');
+const { INTERACTION_TYPES } = require('../constants/notification-types');
+const { WebSocketService } = require('../utils');
 const logger = require('../../config/logger');
 
 /**
@@ -16,7 +17,9 @@ class MessageService {
    * @returns {Promise<Object>} 创建的消息对象
    */
   async createMessage(messageData) {
-    logger.info('🔔 [MessageService] 开始创建消息:', JSON.stringify(messageData, null, 2));
+    if (!INTERACTION_TYPES.includes(messageData.type)) {
+      throw ErrorMiddleware.createError('不支持该通知类型', StatusCodes.BAD_REQUEST, errorCodes.PARAM_ERROR);
+    }
     
     // 检查接收者是否存在
     const receiver = await userRepository.findById(messageData.receiver_id);
@@ -53,15 +56,9 @@ class MessageService {
       sender_id: message.sender_id
     });
     
-    // 更新未读消息计数
-    logger.info('📊 [MessageService] 正在更新未读计数...');
-    await this._incrementUnreadCount(messageData.receiver_id);
-    logger.info('✅ [MessageService] 未读计数更新完成');
-    
-    // 发送实时通知
-    logger.info('📤 [MessageService] 准备发送WebSocket实时通知...');
-    this._sendRealTimeNotification(message);
-    
+    await this._sendRealTimeNotification(message);
+    await this._sendUnreadCountUpdate(message.receiver_id);
+
     return message;
   }
 
@@ -82,6 +79,13 @@ class MessageService {
       );
     }
     
+    if (message.type === 'system') {
+      await messageRepository.markSystemMessagesAsRead(userId, [id]);
+      message.is_read = true;
+      await this._sendUnreadCountUpdate(userId);
+      return message;
+    }
+
     // 检查权限，只有接收者可以查看消息
     if (message.receiver_id !== userId) {
       throw ErrorMiddleware.createError(
@@ -95,8 +99,7 @@ class MessageService {
     if (!message.is_read) {
       await messageRepository.markAsRead(id);
       message.is_read = true;
-      // 减少未读消息计数
-      await this._decrementUnreadCount(userId);
+      await this._sendUnreadCountUpdate(userId);
     }
     
     return message;
@@ -119,16 +122,6 @@ class MessageService {
       );
     }
 
-    // 如果是获取私信对话列表
-    if (options.conversationList && options.type === 'private') {
-      return await messageRepository.findPrivateConversations(userId, options);
-    }
-
-    // 如果是获取与特定用户的私信对话
-    if (options.conversationWith && options.type === 'private') {
-      return await messageRepository.findPrivateConversation(userId, options.conversationWith, options);
-    }
-    
     return await messageRepository.findByUserId(userId, options);
   }
 
@@ -149,6 +142,12 @@ class MessageService {
       );
     }
     
+    if (message.type === 'system') {
+      await messageRepository.markSystemMessagesAsRead(userId, [id]);
+      await this._sendUnreadCountUpdate(userId);
+      return true;
+    }
+
     // 检查权限，只有接收者可以标记消息
     if (message.receiver_id !== userId) {
       throw ErrorMiddleware.createError(
@@ -165,8 +164,7 @@ class MessageService {
     
     const result = await messageRepository.markAsRead(id);
     if (result) {
-      // 减少未读消息计数
-      await this._decrementUnreadCount(userId);
+      await this._sendUnreadCountUpdate(userId);
     }
     
     return result;
@@ -193,17 +191,7 @@ class MessageService {
     const count = await messageRepository.markMultipleAsRead(userId, ids, type);
     
     if (count > 0) {
-      // 如果是按类型或按ID标记，需要重新计算未读数量
-      if (type || (ids && ids.length > 0)) {
-        const remainingUnread = await messageRepository.countUnread(userId);
-        await this._setUnreadCount(userId, remainingUnread);
-      } else {
-        // 如果是标记所有消息，直接重置为0
-        await this._resetUnreadCount(userId);
-      }
-      
-      // 发送未读消息计数更新
-      this._sendUnreadCountUpdate(userId);
+      await this._sendUnreadCountUpdate(userId);
     }
     
     return {
@@ -231,7 +219,7 @@ class MessageService {
     }
     
     // 检查权限，只有接收者可以删除消息
-    if (message.receiver_id !== userId) {
+    if (message.type === 'system' || message.receiver_id !== userId) {
       throw ErrorMiddleware.createError(
         '无权限删除该消息',
         StatusCodes.FORBIDDEN,
@@ -243,7 +231,7 @@ class MessageService {
     
     if (result && !message.is_read) {
       // 如果删除的是未读消息，减少未读消息计数
-      await this._decrementUnreadCount(userId);
+      await this._sendUnreadCountUpdate(userId);
     }
     
     return result;
@@ -266,36 +254,11 @@ class MessageService {
       );
     }
     
-    // 如果有特定的ID列表，我们需要先检查有多少未读消息会被删除
-    let unreadCount = 0;
-    if (ids && ids.length > 0) {
-      for (const id of ids) {
-        const message = await messageRepository.findById(id);
-        if (message && !message.is_read && message.receiver_id === userId) {
-          unreadCount++;
-        }
-      }
-    } else {
-      // 如果删除所有消息，获取当前未读消息数量
-      unreadCount = await this.getUnreadCount(userId);
-    }
-    
     const count = await messageRepository.deleteMultiple(userId, ids);
-    
-    if (count > 0 && unreadCount > 0) {
-      // 如果删除了未读消息，更新未读消息计数
-      if (ids && ids.length > 0) {
-        // 减少特定数量
-        await this._decrementUnreadCount(userId, unreadCount);
-      } else {
-        // 重置为0
-        await this._resetUnreadCount(userId);
-      }
-      
-      // 发送未读消息计数更新
-      this._sendUnreadCountUpdate(userId);
+    if (count > 0) {
+      await this._sendUnreadCountUpdate(userId);
     }
-    
+
     return {
       success: true,
       count,
@@ -309,154 +272,22 @@ class MessageService {
    * @param {String} type 消息类型，可选
    * @returns {Promise<Number>} 未读消息数量
    */
-  async getUnreadCount(userId, type = null) {
-    // 检查用户是否存在
-    const user = await userRepository.findById(userId);
-    if (!user) {
-      throw ErrorMiddleware.createError(
-        '用户不存在',
-        StatusCodes.NOT_FOUND,
-        errorCodes.USER_NOT_EXIST
-      );
-    }
-    
-    // 如果指定了类型，使用数据库查询
-    if (type) {
-      return await messageRepository.countUnread(userId, type);
-    }
-    
-    // 否则尝试从缓存获取
-    try {
-      const cachedCount = await redisClient.get(`unread:${userId}`);
-      if (cachedCount !== null) {
-        return parseInt(cachedCount, 10);
-      }
-    } catch (error) {
-      // 忽略缓存错误，回退到数据库查询
-    }
-    
-    // 从数据库获取并更新缓存
-    const count = await messageRepository.countUnread(userId);
-    await this._setUnreadCount(userId, count);
-    
-    return count;
+  async getUnreadCount(userId, type) {
+    return messageRepository.countUnread(userId, type);
   }
 
-  /**
-   * 减少用户未读消息计数（公共方法）
-   * @param {String} userId 用户ID
-   * @param {Number} value 减少值，默认为1
-   * @returns {Promise<void>}
-   */
-  async decrementUnreadCount(userId, value = 1) {
-    await this._decrementUnreadCount(userId, value);
+  async getUnreadSummary(userId) {
+    return messageRepository.getUnreadSummary(userId);
   }
 
-  /**
-   * 增加未读消息计数
-   * @param {String} userId 用户ID
-   * @param {Number} value 增加值，默认为1
-   * @private
-   */
-  async _incrementUnreadCount(userId, value = 1) {
-    try {
-      // 使用原子操作INCRBY替代GET-SET，避免并发竞态条件
-      await redisClient.incr(`unread:${userId}`, value);
-      
-      // 发送未读消息计数更新
-      this._sendUnreadCountUpdate(userId);
-    } catch (error) {
-      // 忽略缓存错误
-    }
-  }
-
-  /**
-   * 减少未读消息计数
-   * @param {String} userId 用户ID
-   * @param {Number} value 减少值，默认为1
-   * @private
-   */
-  async _decrementUnreadCount(userId, value = 1) {
-    try {
-      // 使用原子操作DECRBY替代GET-SET，避免并发竞态条件
-      const newCount = await redisClient.decr(`unread:${userId}`, value);
-      
-      // 如果减到负数，重置为0
-      if (newCount < 0) {
-        await redisClient.set(`unread:${userId}`, '0');
-      }
-      
-      // 发送未读消息计数更新
-      this._sendUnreadCountUpdate(userId);
-    } catch (error) {
-      // 忽略缓存错误
-    }
-  }
-
-  /**
-   * 设置未读消息计数
-   * @param {String} userId 用户ID
-   * @param {Number} count 计数值
-   * @private
-   */
-  async _setUnreadCount(userId, count) {
-    try {
-      await redisClient.set(`unread:${userId}`, count.toString());
-    } catch (error) {
-      // 忽略缓存错误
-    }
-  }
-
-  /**
-   * 重置未读消息计数为0
-   * @param {String} userId 用户ID
-   * @private
-   */
-  async _resetUnreadCount(userId) {
-    try {
-      await redisClient.set(`unread:${userId}`, '0');
-    } catch (error) {
-      // 忽略缓存错误
-    }
-  }
-
-  /**
-   * 清除用户的未读计数缓存，强制重新计算
-   * @param {String} userId 用户ID
-   * @private
-   */
-  async _clearUnreadCount(userId) {
-    try {
-      await redisClient.del(`unread:${userId}`);
-      logger.info(`🧹 [MessageService] 已清除用户 ${userId} 的未读计数缓存`);
-    } catch (error) {
-      logger.error(`❌ [MessageService] 清除用户 ${userId} 缓存失败:`, error);
-    }
-  }
-
-  /**
-   * 发送未读消息计数更新
-   * @param {String} userId 用户ID
-   * @private
-   */
   async _sendUnreadCountUpdate(userId) {
     try {
-      // 清除缓存，强制重新计算（确保包含最新的系统通知）
-      await this._clearUnreadCount(userId);
-      
-      // 实时重新计算未读计数，确保准确性
-      const count = await this.getUnreadCount(userId);
-      
-      // 发送计数更新
-      WebSocketService.sendToUser(userId, {
-        type: 'unread_count',
-        count: count
-      });
-      
-      logger.info(`📊 [MessageService] 发送未读计数更新给用户 ${userId}: ${count}`);
+      if (!WebSocketService.hasConnection(userId)) return;
+
+      const summary = await this.getUnreadSummary(userId);
+      WebSocketService.sendToUser(userId, { type: 'unread_count', ...summary });
     } catch (error) {
-      logger.error(`❌ [MessageService] 发送未读计数失败 ${userId}:`, error);
-      // 忽略发送错误
+      logger.error('发送未读通知计数失败:', { userId, error: error.message });
     }
   }
 
@@ -498,41 +329,7 @@ class MessageService {
    * @private
    */
   async _updateAllUsersUnreadCount() {
-    try {
-      logger.info('🔄 [MessageService] 更新所有用户的未读计数');
-      
-      // 获取所有活跃用户
-      const userRepository = require('../repositories/user.repository');
-      const activeUsers = await userRepository.findAllActive();
-      
-      logger.info(`📊 [MessageService] 找到 ${activeUsers.length} 个活跃用户需要更新`);
-      
-      // 为每个用户重新计算并更新未读计数
-      for (const user of activeUsers) {
-        try {
-          // 先清除Redis缓存，强制重新计算
-          await this._clearUnreadCount(user.id);
-          
-          // 重新计算未读计数（这会调用数据库查询）
-          const newCount = await this.getUnreadCount(user.id);
-          
-          logger.info(`📊 [MessageService] 更新用户 ${user.username}(${user.id}) 未读计数: ${newCount}`);
-          
-          // 直接发送计算出的计数，避免从Redis读取时的时序问题
-          WebSocketService.sendToUser(user.id, {
-            type: 'unread_count',
-            count: newCount
-          });
-        } catch (userError) {
-          logger.error(`❌ [MessageService] 更新用户 ${user.id} 计数失败:`, userError);
-        }
-      }
-      
-      logger.info(`✅ [MessageService] 已更新 ${activeUsers.length} 个用户的未读计数`);
-    } catch (error) {
-      logger.error('❌ [MessageService] 更新所有用户未读计数失败:', error);
-      // 不抛出错误，避免影响主流程
-    }
+    await Promise.all(WebSocketService.getConnectedUserIds().map(userId => this._sendUnreadCountUpdate(userId)));
   }
 
   /**
@@ -542,6 +339,8 @@ class MessageService {
    */
   async _sendRealTimeNotification(message) {
     try {
+      if (!WebSocketService.hasConnection(message.receiver_id)) return;
+
       // 获取发送者信息
       let senderInfo = null;
       if (message.sender_id) {
@@ -567,6 +366,7 @@ class MessageService {
           sender_id: message.sender_id,
           receiver_id: message.receiver_id,
           post_id: message.post_id,
+          comment_id: message.comment_id,
           sender: senderInfo,
           createdAt: message.createdAt,
           is_read: false // 新消息默认为未读
@@ -746,6 +546,7 @@ class MessageService {
       
       if (success) {
         logger.info('✅ [MessageService] 系统消息删除成功');
+        await this._updateAllUsersUnreadCount();
       } else {
         logger.info('⚠️ [MessageService] 系统消息删除失败');
       }
@@ -839,16 +640,6 @@ class MessageService {
     }
   }
 
-  /**
-   * 标记私信对话为已读
-   * @param {String} currentUserId 当前用户ID
-   * @param {String} targetUserId 目标用户ID
-   * @returns {Promise<Number>} 更新的消息数量
-   */
-  async markPrivateConversationAsRead(currentUserId, targetUserId) {
-    return await messageRepository.markPrivateConversationAsRead(currentUserId, targetUserId);
-  }
-
 }
 
-module.exports = new MessageService(); 
+module.exports = new MessageService();

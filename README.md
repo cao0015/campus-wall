@@ -2,7 +2,7 @@
   <h1 align="center">🏫 校园墙 Campus Wall</h1>
   <p align="center">
     <strong>一站式校园社交平台</strong><br>
-    帖子发布 · 话题讨论 · 活动报名 · 实时私信
+    帖子发布 · 话题讨论 · 活动报名 · 消息通知
   </p>
   <p align="center">
     <a href="./README.en.md">English</a> | 中文
@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Node.js-18%2B-339933?logo=node.js&logoColor=white" alt="Node.js">
+  <img src="https://img.shields.io/badge/Node.js-22-339933?logo=node.js&logoColor=white" alt="Node.js">
   <img src="https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vue.js&logoColor=white" alt="Vue 3">
   <img src="https://img.shields.io/badge/uni--app-3.0-2B9939?logo=data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTEyIDJMMiA3bDEwIDUgMTAtNS0xMC01eiIvPjwvc3ZnPg==" alt="uni-app">
   <img src="https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white" alt="MySQL">
@@ -37,7 +37,7 @@
 | 📱 **多端适配** | 一套代码编译到微信/支付宝/H5/App 等多平台 |
 | 🔐 **安全可靠** | JWT 认证、速率限制、XSS 防护、SQL 注入防护 |
 | 📊 **数据可视化** | ECharts 驱动的数据仪表盘 |
-| 🔄 **实时通信** | WebSocket 支持的私信和通知系统 |
+| 🔄 **实时通信** | WebSocket 推送的消息通知 |
 | 🎨 **界面美观** | 现代化 UI 设计，支持响应式布局 |
 
 ---
@@ -64,8 +64,6 @@
 - 评论与嵌套回复
 - 点赞（帖子/评论）
 - 收藏管理
-- 用户关注/粉丝
-- 互关好友
 
 </td>
 </tr>
@@ -74,8 +72,7 @@
 
 **📨 消息通知**
 - 系统通知
-- 互动消息（点赞/评论/关注）
-- 私信聊天（WebSocket 实时）
+- 互动通知（点赞、评论、回复和收藏）
 - 消息已读状态
 
 </td>
@@ -106,7 +103,7 @@
 **🔍 发现与搜索**
 - 全局搜索（帖子/用户/话题）
 - 搜索历史
-- 热门话题
+- 发现页仅展示热门话题
 - 推荐帖子
 - 首页轮播图
 
@@ -146,7 +143,6 @@
 - 分类管理
 - 用户标签管理
 - 轮播图管理
-- 徽章系统配置
 
 </td>
 <td>
@@ -164,7 +160,6 @@
 ### 特色功能
 
 - **🎭 表情系统** - 支持自定义表情包、表情收藏、使用历史
-- **🏅 徽章系统** - 用户成就徽章、手动授予/撤销
 - **📊 热门评论算法** - 基于互动数据的智能排序
 - **🔔 实时推送** - WebSocket 消息即时送达
 
@@ -176,7 +171,7 @@
 
 | 分类 | 技术 |
 |------|------|
-| **运行时** | Node.js 18+ |
+| **运行时** | Node.js 22 |
 | **框架** | Express 4.18 |
 | **ORM** | Sequelize 6.35 |
 | **数据库** | MySQL 8.0 |
@@ -247,7 +242,6 @@
 │   │   │   ├── content/        # 内容管理
 │   │   │   ├── topic/          # 话题管理
 │   │   │   ├── event/          # 活动管理
-│   │   │   ├── badge/          # 徽章管理
 │   │   │   ├── tag/            # 标签管理
 │   │   │   ├── emoji/          # 表情管理
 │   │   │   └── message/        # 消息管理
@@ -299,10 +293,10 @@
 
 | 依赖 | 版本要求 | 说明 |
 |------|----------|------|
-| Node.js | >= 18.0.0 | 推荐使用 LTS 版本 |
+| Node.js | 22 | 建议用此版本构建和运行测试 |
 | MySQL | >= 8.0 | 数据库 |
 | Redis | >= 6.0 | 缓存与会话 |
-| npm/pnpm | 最新版 | 包管理器 |
+| npm | 随 Node.js 安装 | 包管理器 |
 
 ### 1. 克隆项目
 
@@ -313,98 +307,47 @@ cd 校园墙
 
 ### 2. 启动后端服务
 
+在 MySQL 中先创建一个空的数据库（例如 `campus_wall`），并启动 Redis。在项目根目录执行：
+
 ```bash
 cd server
-
-# 安装依赖
-npm install
-
-# 配置环境变量
+npm ci
 cp .env.example .env
-# 编辑 .env 文件，配置数据库连接等
-
-# 开发模式启动 (热重载)
-npm run dev
-
-# 服务运行在 http://localhost:3000
 ```
 
-<details>
-<summary>📄 .env 配置示例</summary>
+在 `server/.env` 中填写实际的 `DB_HOST`、`DB_PORT`、`DB_NAME`、`DB_USERNAME`、`DB_PASSWORD`、Redis 连接配置和随机生成的 `JWT_SECRET`。首次部署还要设置 `INIT_ADMIN_EMAIL`、`INIT_ADMIN_PASSWORD`（12–30 个字符）及可选的 `INIT_ADMIN_USERNAME`（默认 `admin`）。没有预设密码。
 
-```env
-# 服务器配置
-PORT=3000
-NODE_ENV=development
-
-# 数据库配置
-DB_HOST=localhost
-DB_PORT=3306
-DB_NAME=campus_wall
-DB_USER=root
-DB_PASSWORD=your_password
-
-# Redis 配置
-REDIS_HOST=localhost
-REDIS_PORT=6379
-REDIS_PASSWORD=
-
-# JWT 配置
-JWT_SECRET=your_jwt_secret_key
-JWT_EXPIRES_IN=7d
-
-# 文件上传
-UPLOAD_PATH=./uploads
-MAX_FILE_SIZE=10485760
+```bash
+npm run init-db     # 仅在新建的空库运行，创建表和第一个管理员
+npm run dev         # 默认 http://localhost:3000
 ```
 
-</details>
+初始化成功后可从环境配置移除 `INIT_ADMIN_PASSWORD`。已有数据库应沿用现有账号和数据，升级前先备份。
 
 ### 3. 启动管理后台
 
+在另一个终端，从项目根目录执行：
+
 ```bash
 cd admin
-
-# 安装依赖
-npm install
-
-# 开发模式启动
+npm ci
 npm run dev
-
-# 管理后台运行在 http://localhost:8888
 ```
+
+打开 [http://localhost:8888](http://localhost:8888)，使用初始化时设置的管理员账号和密码登录。Vite 开发和预览默认把 `/api`、`/uploads` 和 `/ws` 代理到 `http://127.0.0.1:3000`；后端使用其他地址时，在 `admin/.env.local` 中设置 `ADMIN_PROXY_TARGET`。
 
 ### 4. 启动移动端
 
+在另一个终端，从项目根目录执行：
+
 ```bash
 cd uni-APP
-
-# 安装依赖
-npm install
-
-# H5 开发模式
-npm run dev:h5
-# 运行在 http://localhost:5173
-
-# 微信小程序开发
-npm run dev:mp-weixin
-# 使用微信开发者工具打开 dist/dev/mp-weixin
-
-# 其他平台
-npm run dev:mp-alipay     # 支付宝小程序
-npm run dev:mp-baidu      # 百度小程序
-npm run dev:mp-toutiao    # 抖音小程序
-npm run dev:mp-qq         # QQ 小程序
-npm run dev:mp-harmony    # 鸿蒙
+npm ci --legacy-peer-deps
+npm run dev:h5         # 终端会显示访问地址
+npm run dev:mp-weixin  # 在微信开发者工具中导入 dist/dev/mp-weixin
 ```
 
-### 5. 默认账号
-
-| 角色 | 用户名 | 密码 |
-|------|--------|------|
-| 管理员 | admin | admin123 |
-
-> ⚠️ **安全提示**: 生产环境请务必修改默认密码！
+分别运行需要的开发命令。在 `uni-APP/.env.local` 中设置 `VITE_SERVER_URL` 为可访问的后端根地址（不含 `/api`），例如 H5 本地开发可填 `http://localhost:3000`。客户端已经保存的服务器地址优先使用。真机应使用可访问的服务器地址，正式发布前还需在微信小程序后台配置合法 HTTPS 域名。
 
 ---
 
@@ -421,14 +364,13 @@ npm run dev:mp-harmony    # 鸿蒙
 | 用户 | [02-user.md](./server/docs/api/02-user.md) | 用户信息、个人主页 |
 | 帖子 | [03-post.md](./server/docs/api/03-post.md) | 帖子发布、列表、详情 |
 | 评论 | [04-comment.md](./server/docs/api/04-comment.md) | 评论、回复 |
-| 交互 | [05-interaction.md](./server/docs/api/05-interaction.md) | 点赞、收藏、关注 |
-| 消息 | [06-message.md](./server/docs/api/06-message.md) | 通知、私信 |
+| 交互 | [05-interaction.md](./server/docs/api/05-interaction.md) | 点赞、收藏 |
+| 消息 | [06-message.md](./server/docs/api/06-message.md) | 系统与互动通知 |
 | 话题 | [07-topic.md](./server/docs/api/07-topic.md) | 话题列表、详情 |
 | 分类 | [08-category.md](./server/docs/api/08-category.md) | 内容分类 |
 | 搜索 | [09-search.md](./server/docs/api/09-search.md) | 全局搜索 |
 | 上传 | [10-upload.md](./server/docs/api/10-upload.md) | 文件上传 |
 | 活动 | [11-event.md](./server/docs/api/11-event.md) | 活动、报名 |
-| 徽章 | [12-badge.md](./server/docs/api/12-badge.md) | 用户徽章 |
 | 轮播图 | [13-banner.md](./server/docs/api/13-banner.md) | 首页轮播 |
 | 标签 | [14-tag.md](./server/docs/api/14-tag.md) | 用户标签 |
 | 表情 | [15-emoji.md](./server/docs/api/15-emoji.md) | 表情包 |
@@ -447,216 +389,36 @@ npm run dev:mp-harmony    # 鸿蒙
 
 ## 🚢 生产部署
 
-### 方式一：Docker Compose (推荐)
+先按快速开始配置 MySQL、Redis 和后端环境；空库只需初始化一次。将 `NODE_ENV` 改为 `production`，在 `server` 目录运行 `npm ci --omit=dev`、`npm start`，并用进程管理器保持服务运行。
 
-<details>
-<summary>📄 docker-compose.yml</summary>
-
-```yaml
-version: '3.8'
-
-services:
-  # MySQL 数据库
-  mysql:
-    image: mysql:8.0
-    container_name: campus-wall-mysql
-    restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
-      MYSQL_DATABASE: campus_wall
-      TZ: Asia/Shanghai
-    volumes:
-      - mysql_data:/var/lib/mysql
-    ports:
-      - "3306:3306"
-    command: --default-authentication-plugin=mysql_native_password
-
-  # Redis 缓存
-  redis:
-    image: redis:6-alpine
-    container_name: campus-wall-redis
-    restart: unless-stopped
-    volumes:
-      - redis_data:/data
-    ports:
-      - "6379:6379"
-
-  # 后端 API
-  server:
-    build:
-      context: ./server
-      dockerfile: Dockerfile
-    container_name: campus-wall-server
-    restart: unless-stopped
-    depends_on:
-      - mysql
-      - redis
-    environment:
-      NODE_ENV: production
-      DB_HOST: mysql
-      DB_PORT: 3306
-      DB_NAME: campus_wall
-      DB_USER: root
-      DB_PASSWORD: ${DB_PASSWORD}
-      REDIS_HOST: redis
-      REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET}
-    volumes:
-      - ./server/uploads:/app/uploads
-    ports:
-      - "3000:3000"
-
-  # 管理后台 (Nginx 静态托管)
-  admin:
-    image: nginx:alpine
-    container_name: campus-wall-admin
-    restart: unless-stopped
-    volumes:
-      - ./admin/dist:/usr/share/nginx/html
-      - ./nginx/admin.conf:/etc/nginx/conf.d/default.conf
-    ports:
-      - "8888:80"
-
-volumes:
-  mysql_data:
-  redis_data:
-```
-
-</details>
-
-```bash
-# 构建并启动
-docker-compose up -d
-
-# 查看日志
-docker-compose logs -f server
-
-# 停止服务
-docker-compose down
-```
-
-### 方式二：PM2 部署
-
-```bash
-# 全局安装 PM2
-npm install -g pm2
-
-# 进入后端目录
-cd server
-
-# 安装生产依赖
-npm install --production
-
-# 使用 PM2 启动
-pm2 start src/server.js --name campus-wall-api
-
-# 保存进程列表
-pm2 save
-
-# 设置开机自启
-pm2 startup
-```
-
-<details>
-<summary>📄 ecosystem.config.js (PM2 配置)</summary>
-
-```javascript
-module.exports = {
-  apps: [{
-    name: 'campus-wall-api',
-    script: 'src/server.js',
-    instances: 'max',
-    exec_mode: 'cluster',
-    env: {
-      NODE_ENV: 'development'
-    },
-    env_production: {
-      NODE_ENV: 'production',
-      PORT: 3000
-    },
-    error_file: './logs/err.log',
-    out_file: './logs/out.log',
-    log_date_format: 'YYYY-MM-DD HH:mm:ss',
-    max_memory_restart: '1G'
-  }]
-};
-```
-
-</details>
-
-### 方式三：Nginx 反向代理
-
-<details>
-<summary>📄 nginx.conf</summary>
+在 `admin` 目录运行 `npm ci` 和 `npm run build`，用 HTTPS 站点托管 `admin/dist`。生产默认使用同源地址；在 Nginx 的站点配置中设置静态根目录，并添加：
 
 ```nginx
-# 后端 API 反向代理
-upstream campus_wall_api {
-    server 127.0.0.1:3000;
-    keepalive 64;
+location / {
+    try_files $uri $uri/ /index.html;
 }
 
-server {
-    listen 80;
-    server_name api.your-domain.com;
-
-    # 强制 HTTPS
-    return 301 https://$server_name$request_uri;
+location /api/ {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto $scheme;
 }
 
-server {
-    listen 443 ssl http2;
-    server_name api.your-domain.com;
-
-    ssl_certificate /path/to/cert.pem;
-    ssl_certificate_key /path/to/key.pem;
-
-    # API 代理
-    location / {
-        proxy_pass http://campus_wall_api;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_cache_bypass $http_upgrade;
-    }
-
-    # 上传文件静态服务
-    location /uploads {
-        alias /path/to/校园墙/server/uploads;
-        expires 30d;
-        add_header Cache-Control "public, immutable";
-    }
+location /uploads/ {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
 }
 
-# 管理后台
-server {
-    listen 443 ssl http2;
-    server_name admin.your-domain.com;
-
-    ssl_certificate /path/to/cert.pem;
-    ssl_certificate_key /path/to/key.pem;
-
-    root /path/to/校园墙/admin/dist;
-    index index.html;
-
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-
-    location /api {
-        proxy_pass http://campus_wall_api;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
+location /ws {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
 }
 ```
 
-</details>
+如需独立的后端域名，在构建后台之前设置 `VITE_SERVER_URL` 为 HTTPS 后端根地址（不含 `/api`），并在服务器配置允许的后台来源。移动端生产构建同样设置自己的 `VITE_SERVER_URL`，微信小程序使用 `npm run build:mp-weixin`。
 
 ---
 
@@ -671,7 +433,7 @@ npm start              # 生产模式启动
 npm run dev            # 开发模式 (nodemon 热重载)
 npm test               # 运行 Jest 测试
 npm run lint           # ESLint 代码检查
-npm run seed-data      # 填充测试数据
+npm run init-db        # 初始化新建空库
 npm run backup-db      # 备份数据库
 npm run clear-cache    # 清除 Redis 缓存
 ```
@@ -706,16 +468,15 @@ npm run build:mp-weixin # 微信小程序构建
 
 ## 🗄️ 数据模型
 
-项目包含 **28 个数据模型**：
+主要业务数据模型：
 
 | 模块 | 模型 | 说明 |
 |------|------|------|
-| **用户** | User, Follow, UserTag, UserBadge, UserRejectionLog | 用户及关系 |
+| **用户** | User, UserTag, UserRejectionLog | 用户与资料 |
 | **内容** | Post, PostImage, Comment, Like, Favorite | 帖子与互动 |
 | **分类** | Category, Topic, Tag | 内容分类 |
-| **消息** | Message, MessageRead | 通知与私信 |
+| **消息** | Message, MessageRead | 系统与互动通知 |
 | **活动** | Event, EventRegistration | 活动报名 |
-| **徽章** | Badge, UserBadge | 成就系统 |
 | **表情** | Emoji, EmojiPack, EmojiVersion, EmojiFavorite, EmojiUsageHistory, UserEmojiPack, UserCustomEmoji | 表情系统 |
 | **其他** | Banner, Setting, SearchHistory | 系统配置 |
 

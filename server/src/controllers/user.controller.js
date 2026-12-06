@@ -315,9 +315,7 @@ class UserController {
   async getUserProfile(req, res, next) {
     try {
       const { id } = req.params;
-      const currentUserId = req.user?.id; // 可选认证，可能为空
-
-      const userProfile = await userService.getUserProfile(id, currentUserId);
+      const userProfile = await userService.getUserProfile(id);
       res.status(StatusCodes.OK).json(ResponseUtil.success(userProfile));
     } catch (error) {
       next(error);

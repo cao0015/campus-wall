@@ -31,7 +31,7 @@ GET /api/banners
 | 值 | 说明 |
 |----|------|
 | home | 首页 |
-| discover | 发现页 |
+| discover | 历史投放位置；当前发现页不展示轮播图 |
 | search-main | 搜索主页 |
 | search-topic | 话题搜索 |
 

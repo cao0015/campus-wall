@@ -12,18 +12,6 @@
               <view class="post-card__anonymous-badge" v-if="showAnonymousBadge && isAnonymousPost()">
                 <text class="post-card__anonymous-text">匿名</text>
               </view>
-              <!-- 用户徽章显示 - 只在非匿名帖子时显示 -->
-              <view class="post-card__badges" v-if="!isAnonymousPost() && authorBadges.length > 0">
-                <view 
-                  v-for="badge in authorBadges" 
-                  :key="badge.id"
-                  class="post-card__badge"
-                  :class="`badge-rarity-${badge.rarity}`"
-                  :style="{backgroundColor: badge.color}"
-                >
-                  <image class="post-card__badge-icon" src="/static/images/badge-icon.svg" mode="aspectFit"></image>
-                </view>
-              </view>
             </view>
             <view class="post-card__meta">
               <text class="post-card__time">{{ formatTime }}</text>
@@ -34,16 +22,6 @@
         
         <!-- 右侧操作区域 -->
         <view class="post-card__user-actions">
-          <!-- 关注按钮 - 只在非匿名且非自己的帖子时显示 -->
-          <follow-button
-            v-if="shouldShowFollowButton"
-            :user-id="post.author?.id"
-            :is-following="post.author?.isFollowing"
-            size="small"
-            @follow-action="handleFollowAction"
-            class="post-card__follow-btn"
-            @tap.stop
-          />
           <view class="post-card__more" @tap.stop="onMoreClick">
             <app-icon name="more" color="#666"></app-icon>
           </view>
@@ -139,7 +117,6 @@
 
 <script>
 import AppIcon from '@/components/common/AppIcon.vue';
-import FollowButton from '@/components/FollowButton.vue';
 import { useUserStore } from '@/stores';
 import { formatTimeAgo } from '@/utils/date';
 import { ensureAbsoluteUrl } from '@/utils/url';
@@ -149,7 +126,6 @@ export default {
   name: 'PostCard',
   components: {
     AppIcon,
-    FollowButton
   },
   props: {
     post: {
@@ -176,21 +152,6 @@ export default {
   },
 
   computed: {
-    // 从帖子数据中提取作者徽章
-    authorBadges() {
-      if (!this.post.author?.userBadges) {
-        return [];
-      }
-      
-      return this.post.author.userBadges
-        .slice(0, 3) // 最多显示3个徽章
-        .map(userBadge => ({
-          id: userBadge.id,
-          name: userBadge.badge.name,
-          color: userBadge.badge.color,
-          rarity: userBadge.badge.rarity
-        }));
-    },
     formatTime() {
       return formatTimeAgo(this.post.createTime || Date.now());
     },
@@ -218,30 +179,6 @@ export default {
         return ensureAbsoluteUrl(imageUrl);
       });
     },
-    // 判断是否显示关注按钮
-    shouldShowFollowButton() {
-      // 不显示关注按钮的情况：
-      // 1. 匿名帖子
-      // 2. 没有作者信息
-      // 3. 是自己的帖子
-      // 4. 用户未登录
-      if (this.isAnonymousPost() || !this.post.author || !this.post.author.id) {
-        return false;
-      }
-      
-      // 检查用户是否已登录
-      const currentUserId = this.userStore?.userInfo?.id || uni.getStorageSync('userId') || uni.getStorageSync('user_id');
-      if (!currentUserId) {
-        return false;
-      }
-      
-      // 检查是否是当前用户自己的帖子
-      if (currentUserId === this.post.author.id) {
-        return false;
-      }
-      
-      return true;
-    }
   },
   
   methods: {
@@ -476,58 +413,6 @@ export default {
       return ensureAbsoluteUrl(imageUrl);
     },
 
-    // FollowButton 点击后会抛出 follow-action 事件，这里负责真正调用后端关注/取关接口
-    async handleFollowAction(payload) {
-      // payload: { userId, currentStatus, action: 'follow' | 'unfollow' }
-      const { userId, currentStatus, action } = payload || {};
-
-      // 基础校验
-      if (!userId) {
-        console.warn('handleFollowAction: userId为空', payload);
-        return;
-      }
-
-      // 登录校验（FollowButton 已做一次，这里再兜底，避免外部直接调用）
-      const token = uni.getStorageSync('token');
-      if (!token) {
-        uni.navigateTo({ url: '/pages/auth/login/index' });
-        return;
-      }
-
-      try {
-        // 乐观更新：先改UI，失败再回滚
-        if (this.post.author) {
-          this.post.author.isFollowing = action === 'follow';
-        }
-
-        // 调用后端关注/取关接口
-        if (action === 'follow') {
-          await this.$api.follow.follow(userId);
-        } else {
-          await this.$api.follow.unfollow(userId);
-        }
-
-        // 通知父组件同步其它帖子卡片的关注状态
-        this.$emit('followStatusChange', {
-          userId,
-          isFollowing: action === 'follow',
-          action,
-          previousStatus: !!currentStatus
-        });
-      } catch (err) {
-        console.error('关注操作失败:', err);
-
-        // 回滚UI
-        if (this.post.author) {
-          this.post.author.isFollowing = !!currentStatus;
-        }
-
-        uni.showToast({
-          title: '操作失败，请稍后重试',
-          icon: 'none'
-        });
-      }
-    }
   }
 }
 </script>
@@ -633,49 +518,9 @@ export default {
     font-weight: 500;
   }
 
-  // 用户徽章样式
-  &__badges {
-    @include flex(row, flex-start, center);
-    margin-left: $spacing-xs;
-    gap: 4rpx;
-  }
 
-  &__badge {
-    width: 36rpx;
-    height: 36rpx;
-    border-radius: 50%;
-    @include flex(row, center, center);
-    box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.15);
-    border: 1rpx solid rgba(255, 255, 255, 0.8);
-    
-    // 稀有度发光效果
-    &.badge-rarity-rare {
-      box-shadow: 0 2rpx 8rpx rgba(70, 130, 180, 0.4);
-    }
-    
-    &.badge-rarity-epic {
-      box-shadow: 0 2rpx 8rpx rgba(138, 43, 226, 0.4);
-    }
-    
-    &.badge-rarity-legendary {
-      box-shadow: 0 2rpx 8rpx rgba(255, 215, 0, 0.5);
-      animation: badgeGlow 2s ease-in-out infinite alternate;
-    }
-  }
 
-  &__badge-icon {
-    width: 26rpx;
-    height: 26rpx;
-  }
 
-  @keyframes badgeGlow {
-    from {
-      box-shadow: 0 2rpx 8rpx rgba(255, 215, 0, 0.5);
-    }
-    to {
-      box-shadow: 0 3rpx 12rpx rgba(255, 215, 0, 0.7);
-    }
-  }
 
   &__meta {
     @include flex(row, flex-start, center);
@@ -704,9 +549,6 @@ export default {
     }
   }
 
-  &__follow-btn {
-    margin-right: $spacing-xs;
-  }
 
   &__more {
     padding: $spacing-sm;

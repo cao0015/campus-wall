@@ -18,16 +18,6 @@
           
           <!-- 右侧操作区域 -->
           <view class="post-user-actions">
-            <!-- 关注按钮 - 只在非自己的帖子时显示 -->
-            <follow-button
-              v-if="shouldShowFollowButton"
-              :user-id="post.user_id"
-              :is-following="post.isFollowing"
-              size="small"
-              @success="onFollowSuccess"
-              class="post-follow-btn"
-              @tap.stop
-            />
             <view class="post-more" @tap="handleMore">
               <app-icon name="more" color="#666"></app-icon>
             </view>
@@ -104,7 +94,6 @@
 
 <script>
 import AppIcon from '@/components/common/AppIcon.vue';
-import FollowButton from '@/components/FollowButton.vue';
 import EnhancedCommentSection from '@/components/comment/EnhancedCommentSection.vue';
 import { formatTimeAgo } from '@/utils/date';
 import { UrlUtils } from '@/utils';
@@ -113,7 +102,6 @@ import { useUserStore } from '@/stores';
 export default {
   components: {
     AppIcon,
-    FollowButton,
     EnhancedCommentSection
   },
   data() {
@@ -131,7 +119,6 @@ export default {
         favoriteCount: 0,
         isLiked: false,
         isFavorited: false,
-        isFollowing: false,
         isOwner: false,
         avatar: '',
         nickname: '',
@@ -163,29 +150,6 @@ export default {
       if (!this.post.images || !this.post.images.length) return [];
       return this.post.images.map(image => UrlUtils.ensureAbsoluteUrl(image));
     },
-    // 判断是否显示关注按钮
-    shouldShowFollowButton() {
-      // 不显示关注按钮的情况：
-      // 1. 没有用户ID
-      // 2. 是自己的帖子
-      // 3. 用户未登录
-      if (!this.post.user_id) {
-        return false;
-      }
-      
-      // 检查用户是否已登录
-      const currentUserId = this.userStore.userInfo?.id;
-      if (!currentUserId) {
-        return false;
-      }
-      
-      // 检查是否是当前用户自己的帖子
-      if (currentUserId === this.post.user_id) {
-        return false;
-      }
-      
-      return true;
-    }
   },
   onLoad(options) {
     // 加载帖子详情
@@ -204,12 +168,6 @@ export default {
       }
     },
 
-    // 关注操作成功回调
-    onFollowSuccess(data) {
-      // 更新帖子作者的关注状态
-      this.post.isFollowing = data.isFollowing;
-
-    },
     
     // 加载帖子详情
     loadPostDetail(id) {
@@ -231,7 +189,6 @@ export default {
           favoriteCount: postData.favorite_count || 0,
           isLiked: postData.is_liked || false,
           isFavorited: postData.is_favorited || false,
-          isFollowing: postData.author ? postData.author.isFollowing || false : false,
           isOwner: postData.user_id === this.userStore.userInfo?.id,
           user_id: postData.user_id,  // 添加用户ID
           avatar: postData.author ? postData.author.avatar : '',
@@ -472,9 +429,6 @@ export default {
   margin-left: $spacing-sm;
 }
 
-.post-follow-btn {
-  margin-right: $spacing-xs;
-}
 
 .post-avatar {
   width: 80rpx;
@@ -643,4 +597,4 @@ export default {
 }
 
 
-</style> 
+</style>

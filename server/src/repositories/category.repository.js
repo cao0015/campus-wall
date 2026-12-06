@@ -1,4 +1,4 @@
-const { Category, Post } = require('../models');
+const { Category, Post, sequelize } = require('../models');
 const { Op } = require('sequelize');
 const redisClient = require('../utils/redis-client');
 const logger = require('../../config/logger');
@@ -268,4 +268,4 @@ class CategoryRepository {
   }
 }
 
-module.exports = new CategoryRepository(); 
+module.exports = new CategoryRepository();

@@ -35,20 +35,20 @@ module.exports = (sequelize, DataTypes) => {
       paranoid: true, // 启用软删除
       indexes: [
         {
-          fields: ['userId']  // 使用模型字段名，Sequelize会自动转换
+          fields: ['user_id']
         },
         {
           fields: ['keyword']
         },
         {
-          fields: ['userId', 'keyword'],  // 同一用户的同一关键词只能有一条记录
+          fields: ['user_id', 'keyword'],
           unique: true
         },
         {
-          fields: ['createdAt']  // 使用模型字段名
+          fields: ['created_at']
         },
         {
-          fields: ['updatedAt']  // 使用模型字段名
+          fields: ['updated_at']
         }
       ],
       comment: '搜索历史表'

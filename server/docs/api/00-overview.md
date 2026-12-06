@@ -2,7 +2,7 @@
 
 ## 概述
 
-校园墙是一个校园社交平台，提供帖子发布、评论互动、话题讨论、用户关注等功能。
+校园墙是一个校园社交平台，提供帖子发布、评论互动、话题讨论和系统通知等功能。
 
 ### 基础信息
 
@@ -181,8 +181,6 @@ const message = res.msg || res.message;
 | 606 | TOPIC_EXISTS | 话题已存在 |
 | 607 | TOPIC_HAS_POSTS | 话题下有帖子，无法删除 |
 | 608 | INVALID_TARGET_TYPE | 不支持的目标类型 |
-| 609 | ALREADY_FOLLOWED | 已关注该用户 |
-| 610 | NOT_FOLLOWED | 未关注该用户 |
 | 611 | TOPIC_NOT_FOUND | 话题不存在 |
 
 ### 消息相关错误 (7xx)
@@ -192,8 +190,6 @@ const message = res.msg || res.message;
 | 700 | MESSAGE_NOT_EXIST | 消息不存在 |
 | 701 | MESSAGE_READ_ERROR | 标记消息已读失败 |
 | 702 | MESSAGE_DELETE_ERROR | 删除消息失败 |
-| 703 | PRIVATE_MESSAGE_DISABLED | 私信功能已关闭 |
-| 704 | RECEIVER_DISABLED_PRIVATE_MESSAGE | 对方已关闭私信功能 |
 
 ### 活动相关错误 (8xx)
 
@@ -247,14 +243,13 @@ const message = res.msg || res.message;
 | 用户 | [02-user.md](./02-user.md) | 用户信息、个人主页 |
 | 帖子 | [03-post.md](./03-post.md) | 帖子发布、列表、详情 |
 | 评论 | [04-comment.md](./04-comment.md) | 评论、回复 |
-| 交互 | [05-interaction.md](./05-interaction.md) | 点赞、收藏、关注 |
-| 消息 | [06-message.md](./06-message.md) | 通知、私信 |
+| 交互 | [05-interaction.md](./05-interaction.md) | 点赞、收藏 |
+| 消息 | [06-message.md](./06-message.md) | 系统与互动通知 |
 | 话题 | [07-topic.md](./07-topic.md) | 话题列表、详情 |
 | 分类 | [08-category.md](./08-category.md) | 内容分类 |
 | 搜索 | [09-search.md](./09-search.md) | 全局搜索、历史记录 |
 | 上传 | [10-upload.md](./10-upload.md) | 文件上传 |
 | 活动 | [11-event.md](./11-event.md) | 活动、报名 |
-| 徽章 | [12-badge.md](./12-badge.md) | 用户徽章 |
 | 轮播图 | [13-banner.md](./13-banner.md) | 首页轮播 |
 | 标签 | [14-tag.md](./14-tag.md) | 用户标签 |
 | 表情 | [15-emoji.md](./15-emoji.md) | 表情包 |

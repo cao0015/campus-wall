@@ -167,8 +167,8 @@
               <el-image
                 v-for="(image, index) in currentViewItem.images"
                 :key="index"
-                :src="image.startsWith('http') ? image : `http://localhost:3000${image}`"
-                :preview-src-list="currentViewItem.images.map(img => img.startsWith('http') ? img : `http://localhost:3000${img}`)"
+                :src="formatImageUrl(image)"
+                :preview-src-list="currentViewItem.images.map(img => formatImageUrl(img))"
                 :initial-index="index"
                 fit="cover"
                 style="width: 100px; height: 100px; margin-right: 10px; margin-bottom: 10px;"
@@ -202,7 +202,7 @@
 import { ref, reactive, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import api from '@/utils/api';
-import { formatDate, formatId } from '@/utils/format';
+import { formatDate, formatId, formatImageUrl } from '@/utils/format';
 
 const auditType = ref('posts');
 const loading = ref(false);

@@ -5,9 +5,6 @@
 // 导入配置
 import appConfig from '@/config';
 
-// WebSocket连接URL - 根据配置自动选择
-let WS_URL;
-
 // 获取WebSocket URL
 const getWsUrl = () => {
   // 从配置获取最佳服务器地址
@@ -44,6 +41,8 @@ class WebSocketClient {
     this.reconnectInterval = 3000; // 3秒
     this.listeners = {};
     this.pingInterval = null;
+    this.reconnectTimer = null;
+    this.rejectConnection = null;
     this.connecting = false; // 标记是否正在连接中
     this.currentToken = null; // 保存当前token用于重连
     
@@ -62,6 +61,7 @@ class WebSocketClient {
       console.log('应用回到前台，检查WebSocket连接...');
       if (!this.isConnected && this.currentToken) {
         setTimeout(() => {
+          if (!this.currentToken) return;
           this.connect(this.currentToken).catch(err => {
             console.log('前台重连WebSocket失败:', err.message);
           });
@@ -80,6 +80,7 @@ class WebSocketClient {
       if (res.isConnected && !this.isConnected && this.currentToken) {
         console.log('网络恢复，尝试重连WebSocket...');
         setTimeout(() => {
+          if (!this.currentToken) return;
           this.connect(this.currentToken).catch(err => {
             console.log('网络恢复重连失败:', err.message);
           });
@@ -93,125 +94,72 @@ class WebSocketClient {
    * @param {String} token 认证token
    * @returns {Promise} 连接结果
    */
-  connect(token) {
+
+  connect(token = uni.getStorageSync('token')) {
+    if (!token) return Promise.reject(new Error('未提供token'));
+    if (this.currentToken && this.currentToken !== token) this.disconnect();
+    if (this.isConnected || this.connecting) return Promise.resolve(this.isConnected);
+
+    clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.connecting = true;
+    this.currentToken = token;
+
     return new Promise((resolve, reject) => {
-      if (this.isConnected) {
-        resolve(true);
-        return;
-      }
-
-      if (this.connecting) {
-        console.log('WebSocket连接正在进行中...');
-        resolve(false);
-        return;
-      }
-
-      this.connecting = true;
-      this.currentToken = token; // 保存token用于重连
+      this.rejectConnection = reject;
+      let socket = null;
+      const finish = (error, reconnect) => {
+        if (this.socket !== socket) return;
+        this.socket = null;
+        this.isConnected = false;
+        this.connecting = false;
+        this.rejectConnection = null;
+        clearInterval(this.pingInterval);
+        this._triggerEvent('disconnected', {});
+        if (error) reject(error);
+        if (reconnect && this.currentToken === token) this._attemptReconnect(token);
+      };
 
       try {
-        // 断开之前的连接
-        if (this.socket) {
-          this.disconnect();
-        }
-
-        // 检查token有效性
-        if (!token) {
-          // 尝试从存储中获取token
-          token = uni.getStorageSync('token');
-          if (!token) {
-            console.warn('无法连接WebSocket: 未提供token且存储中没有token');
-            this.connecting = false;
-            reject(new Error('未提供token'));
-            return;
-          }
-        }
-
-        // 获取当前最佳WebSocket URL
-        const wsUrl = getWsUrl();
-        
-        // 创建URL，添加token参数
-        const fullWsUrl = `${wsUrl}?token=${encodeURIComponent(token)}`;
-        
-        console.log('开始连接WebSocket...', wsUrl);
-        
-        // 创建新的WebSocket连接
-        this.socket = uni.connectSocket({
-          url: fullWsUrl,
-          complete: (res) => {
-            if (res.errMsg && res.errMsg.indexOf('fail') !== -1) {
-              console.error('WebSocket连接创建失败:', res);
-              this.connecting = false;
-              reject(res);
-            }
-          }
+        const url = `${getWsUrl()}?token=${encodeURIComponent(token)}`;
+        socket = uni.connectSocket({
+          url,
+          fail: error => Promise.resolve().then(() => finish(new Error(error.errMsg || '连接失败'), true))
         });
+        this.socket = socket;
 
-        // 监听连接打开
-        uni.onSocketOpen((res) => {
-          console.log('WebSocket连接已打开:', res);
+        socket.onOpen(() => {
+          if (this.socket !== socket) return;
           this.isConnected = true;
           this.connecting = false;
-          this.reconnectAttempts = 0; // 连接成功后重置重连计数
+          this.reconnectAttempts = 0;
+          this.rejectConnection = null;
           this._setupPing();
-          
-          // 触发连接成功事件
           this._triggerEvent('connected', {});
-          
           resolve(true);
         });
 
-        // 监听连接关闭
-        uni.onSocketClose((res) => {
-          console.log('WebSocket连接已关闭:', res);
-          this.isConnected = false;
-          this.connecting = false;
-          clearInterval(this.pingInterval);
-          
-          // 触发断开连接事件
-          this._triggerEvent('disconnected', {});
-          
-          // 尝试重连
-          if (res.code !== 1000) { // 非正常关闭才重连
-            this._attemptReconnect(token);
-          }
+        socket.onClose(({ code } = {}) => {
+          const error = this.connecting ? new Error('连接建立前已关闭') : null;
+          finish(error, code !== 1000);
         });
 
-        // 监听连接错误
-        uni.onSocketError((err) => {
-          const errorMsg = err?.errMsg || '未知WebSocket错误';
-          console.error('WebSocket连接错误:', errorMsg, err);
-          
-          this.isConnected = false;
-          this.connecting = false;
-          clearInterval(this.pingInterval);
-          
-          // 触发错误事件
-          this._triggerEvent('error', { error: err });
-          
-          // 如果是连接阶段的错误，也尝试重连
-          if (!this.isConnected && this.reconnectAttempts < this.maxReconnectAttempts) {
-            console.log('连接错误，尝试重连...');
-            this._attemptReconnect(token);
-          }
-          
-          reject(new Error(errorMsg));
+        socket.onError((error) => {
+          if (this.socket !== socket) return;
+          this._triggerEvent('error', { error });
+          finish(new Error(error?.errMsg || '通知连接失败'), true);
         });
 
-        // 监听消息
-        uni.onSocketMessage((res) => {
+        socket.onMessage(({ data }) => {
+          if (this.socket !== socket) return;
           try {
-            const data = JSON.parse(res.data);
-            this._handleMessage(data);
+            this._handleMessage(JSON.parse(data));
           } catch (error) {
             console.error('解析WebSocket消息失败:', error);
-            this._triggerEvent('error', { error, raw: res.data });
           }
         });
       } catch (error) {
-        console.error('创建WebSocket连接异常:', error);
-        this.connecting = false;
-        reject(error);
+        finish(error, true);
       }
     });
   }
@@ -237,22 +185,19 @@ class WebSocketClient {
    * 断开WebSocket连接
    */
   disconnect() {
-    if (this.socket && this.isConnected) {
-      uni.closeSocket({
-        success: () => {
-            console.log('WebSocket连接已主动关闭');
-        }
-      });
-    }
-    
-    // 清理连接状态
+    const socket = this.socket;
+    const rejectConnection = this.rejectConnection;
+    this.socket = null;
+    this.rejectConnection = null;
     this.isConnected = false;
     this.connecting = false;
     this.reconnectAttempts = 0;
-    this.currentToken = null; // 清理token
+    this.currentToken = null;
     clearInterval(this.pingInterval);
-    
-    // 触发断开连接事件
+    clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    socket?.close({ code: 1000, fail: () => {} });
+    rejectConnection?.(new Error('连接已取消'));
     this._triggerEvent('disconnected', { manual: true });
   }
 
@@ -268,7 +213,7 @@ class WebSocketClient {
     }
 
     try {
-      uni.sendSocketMessage({
+      this.socket.send({
         data: JSON.stringify(data),
         success: () => {
           console.log('WebSocket消息发送成功');
@@ -369,6 +314,7 @@ class WebSocketClient {
    * @private
    */
   _attemptReconnect(token) {
+    if (this.reconnectTimer || this.currentToken !== token) return;
     if (this.reconnectAttempts >= this.maxReconnectAttempts) {
       console.warn('WebSocket重连次数超过最大限制，停止重连');
       this._triggerEvent('max_reconnects_reached', { attempts: this.reconnectAttempts });
@@ -384,9 +330,10 @@ class WebSocketClient {
     
     console.log(`WebSocket尝试重连 (${this.reconnectAttempts}/${this.maxReconnectAttempts})，${delay/1000}秒后重连...`);
     
-    setTimeout(() => {
-      if (this.currentToken) { // 确保token还存在
-        this.connect(this.currentToken).catch(err => {
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (this.currentToken === token) {
+        this.connect(token).catch(err => {
           console.error(`WebSocket第${this.reconnectAttempts}次重连失败:`, err.message || err);
         });
       }
@@ -397,4 +344,4 @@ class WebSocketClient {
 // 创建单例
 const wsClient = new WebSocketClient();
 
-export default wsClient; 
+export default wsClient;

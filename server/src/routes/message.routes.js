@@ -4,6 +4,17 @@ const messageController = require('../controllers/message.controller');
 const { AuthMiddleware } = require('../middlewares');
 const { Validator } = require('../utils');
 const Joi = require('joi');
+const { NOTIFICATION_TYPES } = require('../constants/notification-types');
+
+const notificationType = Joi.string().valid(...NOTIFICATION_TYPES, 'interactive');
+const listSchema = Joi.object({
+  type: notificationType,
+  page: Joi.number().integer().min(1).default(1),
+  pageSize: Joi.number().integer().min(1).max(100).default(20),
+  isRead: Joi.boolean(),
+  startDate: Joi.date().iso(),
+  endDate: Joi.date().iso()
+});
 
 /**
  * @swagger
@@ -17,7 +28,7 @@ const Joi = require('joi');
  *           format: uuid
  *         type:
  *           type: string
- *           enum: [follow, like, comment, reply, favorite, mention, system, private]
+ *           enum: [like, comment, reply, favorite, mention, system]
  *           description: 消息类型
  *         title:
  *           type: string
@@ -63,11 +74,7 @@ const markMultipleSchema = Joi.object({
       'array.min': '消息ID列表不能为空',
       'string.uuid': '消息ID必须是有效的UUID格式'
     }),
-  type: Joi.string().valid('follow', 'like', 'comment', 'reply', 'favorite', 'mention', 'system', 'private')
-    .messages({
-      'string.base': '消息类型必须是字符串',
-      'any.only': '消息类型必须是: follow, like, comment, reply, favorite, mention, system, private 之一'
-    })
+  type: notificationType
 }).or('ids', 'type')
   .messages({
     'object.missing': '必须提供消息ID列表或消息类型'
@@ -107,7 +114,7 @@ router.use(AuthMiddleware.authenticate());
  *         name: type
  *         schema:
  *           type: string
- *           enum: [follow, like, comment, reply, favorite, mention, system, private]
+ *           enum: [like, comment, reply, favorite, mention, system, interactive]
  *       - in: query
  *         name: isRead
  *         schema:
@@ -135,7 +142,7 @@ router.use(AuthMiddleware.authenticate());
  *                   items:
  *                     $ref: '#/components/schemas/Message'
  */
-router.get('/', messageController.getUserMessages);
+router.get('/', Validator.validateQuery(listSchema), messageController.getUserMessages);
 
 // 获取未读消息数量
 /**
@@ -165,7 +172,7 @@ router.get('/', messageController.getUserMessages);
  *                     count:
  *                       type: integer
  */
-router.get('/unread-count', messageController.getUnreadCount);
+router.get('/unread-count', Validator.validateQuery(Joi.object({ type: notificationType })), messageController.getUnreadCount);
 
 // 获取消息详情
 /**
@@ -242,7 +249,7 @@ router.put('/:id/read', messageController.markAsRead);
  *                   format: uuid
  *               type:
  *                 type: string
- *                 enum: [follow, like, comment, reply, favorite, mention, system, private]
+ *                 enum: [like, comment, reply, favorite, mention, system, interactive]
  *     responses:
  *       200:
  *         description: 返回受影响条数
@@ -284,7 +291,6 @@ router.put('/read/all', messageController.markMultipleAsRead);
  *       200:
  *         description: 删除成功
  */
-router.delete('/:id', messageController.deleteMessage);
 
 // 批量删除消息
 /**
@@ -314,5 +320,6 @@ router.delete('/:id', messageController.deleteMessage);
  *         description: 删除结果
  */
 router.delete('/multiple', Validator.validateBody(deleteMultipleSchema), messageController.deleteMultiple);
+router.delete('/:id', messageController.deleteMessage);
 
 module.exports = router; 

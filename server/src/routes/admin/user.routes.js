@@ -2,7 +2,6 @@ const express = require('express');
 const Joi = require('joi');
 
 const adminUserController = require('../../controllers/admin/user.controller');
-const validationMiddleware = require('../../middlewares/validation.middleware');
 const { Validator } = require('../../utils');
 
 const router = express.Router();
@@ -49,12 +48,8 @@ const adminUpdateUserSchema = Joi.object({
       anonymousMode: Joi.boolean().optional(),
       allowSearch: Joi.boolean().optional(),
       showLocation: Joi.boolean().optional(),
-      allowFollow: Joi.boolean().optional(),
       allowComment: Joi.boolean().optional(),
-      allowMessage: Joi.boolean().optional(),
-      favoriteVisible: Joi.boolean().optional(),
-      followListVisible: Joi.boolean().optional(),
-      fansListVisible: Joi.boolean().optional()
+      favoriteVisible: Joi.boolean().optional()
     }).optional()
   }).optional().messages({
     'object.base': '用户设置必须是对象格式'
@@ -73,10 +68,5 @@ router.delete('/:id', adminUserController.deleteUser);
 router.put('/:id/audit', adminUserController.auditUser);
 router.put('/:id/disable', adminUserController.disableUser);
 router.put('/:id/enable', adminUserController.enableUser);
-router.get(
-  '/:userId/badges',
-  validationMiddleware.validateUUID('userId'),
-  adminUserController.getUserBadges
-);
 
 module.exports = router;

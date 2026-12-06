@@ -27,11 +27,10 @@ async function startServer() {
     await db.sequelize.authenticate();
     logger.info("数据库连接成功");
 
-    // 启动服务器，明确指定监听在所有网络接口上
-    const server = app.listen(config.port, "0.0.0.0", () => {
+    const host = process.env.HOST || "0.0.0.0";
+    const server = app.listen(config.port, host, () => {
       logger.info(`服务器运行在端口 ${config.port} (${config.env})`);
       logger.info(`本地访问: http://localhost:${config.port}/health`);
-      logger.info(`网络访问: https://callxyq.xyz:${config.port}/health`);
     });
 
     // 初始化WebSocket服务

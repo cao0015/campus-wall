@@ -161,8 +161,8 @@
               <el-image
                 v-for="(image, index) in currentViewPost.images"
                 :key="index"
-                :src="image.url ? (image.url.startsWith('http') ? image.url : `http://localhost:3000${image.url}`) : ''"
-                :preview-src-list="currentViewPost.images.map(img => img.url ? (img.url.startsWith('http') ? img.url : `http://localhost:3000${img.url}`) : '')"
+                :src="getImageUrl(image)"
+                :preview-src-list="currentViewPost.images.map(getImageUrl).filter(Boolean)"
                 :initial-index="index"
                 fit="cover"
                 style="width: 100px; height: 100px; margin-right: 10px; margin-bottom: 10px;"
@@ -191,7 +191,7 @@
                 <div class="comment-header">
                   <div class="comment-author">
                     <el-avatar
-                      :src="comment.author?.avatar ? (comment.author.avatar.startsWith('http') ? comment.author.avatar : `http://localhost:3000${comment.author.avatar}`) : ''"
+                      :src="formatImageUrl(comment.author?.avatar)"
                       :size="32"
                     >
                       {{ comment.author?.nickname?.[0] || comment.author?.username?.[0] || '?' }}
@@ -244,7 +244,7 @@
 import { ref, reactive, onMounted } from 'vue';
 import { Search } from '@element-plus/icons-vue';
 import api from '@/utils/api';
-import { formatDate, formatId } from '@/utils/format';
+import { formatDate, formatId, formatImageUrl } from '@/utils/format';
 import { ElMessage, ElMessageBox } from 'element-plus';
 
 // 加载状态
@@ -393,12 +393,12 @@ const getImageUrl = (image) => {
 
   // 如果是字符串（旧版本格式）
   if (typeof image === 'string') {
-    return image.startsWith('http') ? image : `http://localhost:3000${image}`;
+    return formatImageUrl(image);
   }
 
   // 如果是对象（新版本格式，有url属性）
   if (typeof image === 'object' && image.url) {
-    return image.url.startsWith('http') ? image.url : `http://localhost:3000${image.url}`;
+    return formatImageUrl(image.url);
   }
 
   // 如果是对象但没有url属性，尝试其他可能的属性名
@@ -406,7 +406,7 @@ const getImageUrl = (image) => {
     const possibleKeys = ['src', 'path', 'image', 'thumbnail_url'];
     for (const key of possibleKeys) {
       if (image[key]) {
-        return image[key].startsWith('http') ? image[key] : `http://localhost:3000${image[key]}`;
+        return formatImageUrl(image[key]);
       }
     }
   }

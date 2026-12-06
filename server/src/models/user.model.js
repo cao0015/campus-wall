@@ -1,5 +1,13 @@
 const { v4: uuidv4 } = require('uuid');
 
+const DEFAULT_PRIVACY = {
+  anonymousMode: false,
+  allowSearch: true,
+  showLocation: false,
+  allowComment: true,
+  favoriteVisible: false
+};
+
 module.exports = (sequelize, DataTypes) => {
   const User = sequelize.define(
     'User',
@@ -94,35 +102,17 @@ module.exports = (sequelize, DataTypes) => {
       settings: {
         type: DataTypes.JSON,
         allowNull: true,
-        defaultValue: {
-          privacy: {
-            anonymousMode: false,
-            allowSearch: true,
-            showLocation: false,
-            allowFollow: true,
-            allowComment: true,
-            allowMessage: true,
-            favoriteVisible: false,
-            followListVisible: true,
-            fansListVisible: true
-          }
-        },
+        defaultValue: { privacy: DEFAULT_PRIVACY },
         get() {
-          const rawValue = this.getDataValue('settings');
-          // 确保返回对象，如果数据库值为null
-          return rawValue || {
-            privacy: {
-              anonymousMode: false,
-              allowSearch: true,
-              showLocation: false,
-              allowFollow: true,
-              allowComment: true,
-              allowMessage: true,
-              favoriteVisible: false,
-              followListVisible: true,
-              fansListVisible: true
+          const stored = this.getDataValue('settings') || {};
+          const privacy = { ...DEFAULT_PRIVACY };
+          for (const key of Object.keys(privacy)) {
+            const value = stored.privacy?.[key];
+            if (typeof value === 'boolean') {
+              privacy[key] = value;
             }
-          };
+          }
+          return { ...stored, privacy };
         }
       }
     },
@@ -275,4 +265,4 @@ module.exports = (sequelize, DataTypes) => {
   };
 
   return User;
-}; 
+};

@@ -156,7 +156,7 @@ class PostService {
     // 处理匿名帖子
     this.processAnonymousPost(post, currentUserId);
 
-    // 如果有当前用户ID，添加是否点赞、收藏和关注的信息
+    // 如果有当前用户ID，添加是否点赞、收藏的信息
     if (currentUserId) {
       await StatusInjectionUtil.injectSinglePostStatus(
         post,

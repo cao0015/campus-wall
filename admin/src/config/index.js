@@ -1,10 +1,7 @@
-// 应用配置
+const serverUrl = (import.meta.env.VITE_SERVER_URL || '').replace(/\/+$/, '');
 const config = {
-  // API配置
-  API_BASE_URL: 'http://localhost:3000/api',
-
-  // 服务器基础URL
-  SERVER_BASE_URL: 'http://localhost:3000',
+  API_BASE_URL: `${serverUrl}/api`,
+  SERVER_BASE_URL: serverUrl,
 };
 
 // 导出配置

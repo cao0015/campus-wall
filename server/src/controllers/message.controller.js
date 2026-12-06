@@ -36,37 +36,7 @@ class MessageController {
   async getUserMessages(req, res, next) {
     try {
       const userId = req.user.id;
-      const {
-        page = 1,
-        pageSize = 20,
-        isRead,
-        type,
-        startDate,
-        endDate
-      } = req.query;
-      
-      const options = {
-        page: parseInt(page, 10),
-        pageSize: parseInt(pageSize, 10)
-      };
-      
-      if (isRead !== undefined) {
-        options.isRead = isRead === 'true';
-      }
-      
-      if (type) {
-        options.type = type;
-      }
-      
-      if (startDate) {
-        options.startDate = new Date(startDate);
-      }
-      
-      if (endDate) {
-        options.endDate = new Date(endDate);
-      }
-      
-      const result = await messageService.getUserMessages(userId, options);
+      const result = await messageService.getUserMessages(userId, req.query);
       
       res.status(StatusCodes.OK).json(ResponseUtil.page(
         result.list,
@@ -171,13 +141,15 @@ class MessageController {
       const userId = req.user.id;
       const { type } = req.query;
       
-      const count = await messageService.getUnreadCount(userId, type);
-      
-      res.status(StatusCodes.OK).json(ResponseUtil.success({ count }));
+      const result = type
+        ? { count: await messageService.getUnreadCount(userId, type) }
+        : await messageService.getUnreadSummary(userId);
+
+      res.status(StatusCodes.OK).json(ResponseUtil.success(result));
     } catch (error) {
       next(error);
     }
   }
 }
 
-module.exports = new MessageController(); 
+module.exports = new MessageController();

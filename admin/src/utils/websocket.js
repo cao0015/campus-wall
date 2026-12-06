@@ -1,3 +1,5 @@
+import { SERVER_BASE_URL } from '@/config';
+
 /**
  * 管理后台 WebSocket 工具类
  * 用于实时更新仪表盘数据，包括在线人数统计
@@ -26,12 +28,9 @@ class AdminWebSocket {
 
     try {
       // 从配置中获取WebSocket地址
-      const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsHost = window.location.hostname;
-      const wsPort = window.location.hostname === 'localhost' ? '3000' : window.location.port;
-      const wsUrl = `${wsProtocol}//${wsHost}:${wsPort}?token=${token}`;
-
-      console.log('[AdminWebSocket] 尝试连接:', wsUrl);
+      const wsUrl = new URL(`${SERVER_BASE_URL}/ws`, window.location.origin);
+      wsUrl.protocol = wsUrl.protocol === 'https:' ? 'wss:' : 'ws:';
+      wsUrl.searchParams.set('token', token);
       
       this.ws = new WebSocket(wsUrl);
       this.setupEventHandlers();

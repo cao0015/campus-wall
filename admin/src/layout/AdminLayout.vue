@@ -1,24 +1,25 @@
 <template>
-  <el-container class="admin-layout">
+  <div class="admin-layout" :class="{ 'is-collapsed': menuCollapsed }">
     <!-- 侧边栏 -->
-    <el-aside :width="isCollapse ? 'var(--sidebar-collapsed-width)' : 'var(--sidebar-width)'" 
-              :class="['sidebar-container', {'is-collapse': isCollapse}]">
+    <aside id="admin-sidebar" class="sidebar-container" :class="{ 'is-open': mobileNavOpen }">
       <div class="logo-container">
-        <img src="@/assets/vue.svg" alt="校园墙" class="logo">
-        <h2 v-if="!isCollapse">校园墙管理系统</h2>
+        <img src="@/assets/vue.svg" alt="" class="logo">
+        <h2 v-if="!menuCollapsed">校园墙管理系统</h2>
       </div>
-      
+      <nav class="sidebar-scroll" aria-label="管理导航">
       <el-menu
         :default-active="activeMenu"
         background-color="#304156"
         text-color="#bfcbd9"
         active-text-color="#409EFF"
-        :collapse="isCollapse"
+        :collapse="menuCollapsed"
+        :collapse-transition="false"
         router
+        @select="closeMobileNav"
       >
-        <el-menu-item index="/dashboard">
+        <el-menu-item index="/dashboard" aria-label="仪表盘">
           <el-icon><Odometer /></el-icon>
-          <span>仪表盘</span>
+          <template #title>仪表盘</template>
         </el-menu-item>
         
         <el-sub-menu index="/user">
@@ -52,23 +53,14 @@
           <el-menu-item index="/topics/pending-images">待审核图片</el-menu-item>
         </el-sub-menu>
         
-        <el-menu-item index="/event">
+        <el-menu-item index="/event/list" aria-label="活动管理">
           <el-icon><Calendar /></el-icon>
-          <span>活动管理</span>
+          <template #title>活动管理</template>
         </el-menu-item>
         
-        <el-sub-menu index="/label">
-          <template #title>
-            <el-icon><PriceTag /></el-icon>
-            <span>标签管理</span>
-          </template>
-          <el-menu-item index="/label/tags">标签管理</el-menu-item>
-          <el-menu-item index="/label/badges">徽章管理</el-menu-item>
-        </el-sub-menu>
-        
-        <el-menu-item index="/collection">
-          <el-icon><Star /></el-icon>
-          <span>收藏夹管理</span>
+        <el-menu-item index="/label/tags" aria-label="标签管理">
+          <el-icon><PriceTag /></el-icon>
+          <template #title>标签管理</template>
         </el-menu-item>
         
         <el-sub-menu index="/emoji">
@@ -80,73 +72,82 @@
           <el-menu-item index="/emoji/audit">表情审核</el-menu-item>
         </el-sub-menu>
         
-        <el-menu-item index="/message">
+        <el-menu-item index="/message" aria-label="系统通知">
           <el-icon><Message /></el-icon>
-          <span>消息系统</span>
+          <template #title>系统通知</template>
         </el-menu-item>
         
-        <el-menu-item index="/category">
+        <el-menu-item index="/category" aria-label="分类管理">
           <el-icon><Collection /></el-icon>
-          <span>分类管理</span>
+          <template #title>分类管理</template>
         </el-menu-item>
         
-        <el-menu-item index="/statistics">
+        <el-menu-item index="/statistics" aria-label="数据统计">
           <el-icon><TrendCharts /></el-icon>
-          <span>数据统计</span>
+          <template #title>数据统计</template>
         </el-menu-item>
         
-        <el-menu-item index="/settings">
+        <el-menu-item index="/settings" aria-label="系统设置">
           <el-icon><Setting /></el-icon>
-          <span>系统设置</span>
+          <template #title>系统设置</template>
         </el-menu-item>
         
-        <el-menu-item index="/logs">
+        <el-menu-item index="/logs" aria-label="操作日志">
           <el-icon><List /></el-icon>
-          <span>操作日志</span>
+          <template #title>操作日志</template>
         </el-menu-item>
       </el-menu>
-    </el-aside>
+      </nav>
+    </aside>
     
     <!-- 主体区域 -->
-    <el-container>
       <el-header height="var(--header-height)" class="header">
         <div class="header-left">
-          <el-icon class="fold-icon" @click="toggleSidebar">
-            <component :is="isCollapse ? 'Expand' : 'Fold'" />
-          </el-icon>
-          <el-breadcrumb separator="/">
-            <el-breadcrumb-item v-for="(item, index) in breadcrumbs" :key="index" :to="item.path">
+          <button
+            ref="sidebarToggle"
+            type="button"
+            class="sidebar-toggle"
+            :aria-label="sidebarExpanded ? '收起导航' : '展开导航'"
+            aria-controls="admin-sidebar"
+            :aria-expanded="sidebarExpanded"
+            @click="toggleSidebar"
+          >
+            <el-icon><component :is="sidebarExpanded ? Fold : Expand" /></el-icon>
+          </button>
+          <el-breadcrumb separator="/" aria-label="当前位置">
+            <el-breadcrumb-item
+              v-for="(item, index) in breadcrumbs"
+              :key="item.path"
+              :to="index < breadcrumbs.length - 1 ? item.path : undefined"
+            >
               {{ item.title }}
             </el-breadcrumb-item>
           </el-breadcrumb>
         </div>
         <div class="header-right">
           <el-dropdown trigger="click" @command="handleCommand">
-            <div class="avatar-container">
-              <el-avatar :size="36" src="https://cube.elemecdn.com/0/88/03b0d39583f48206768a7534e55bcpng.png" />
+            <button type="button" class="avatar-container" aria-label="管理员菜单">
+              <el-avatar :size="32" :icon="UserFilled" />
               <span class="username">管理员</span>
               <el-icon><CaretBottom /></el-icon>
-            </div>
+            </button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="profile">个人信息</el-dropdown-item>
-                <el-dropdown-item command="password">修改密码</el-dropdown-item>
-                <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+                <el-dropdown-item command="logout">退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
         </div>
       </el-header>
       
-      <el-main class="main-content">
+      <el-main ref="mainContent" class="main-content" tabindex="-1">
         <router-view />
       </el-main>
-    </el-container>
-  </el-container>
+  </div>
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { useUserStore } from '@/stores/user';
@@ -154,27 +155,65 @@ import {
   Odometer, User, Document, Collection, 
   TrendCharts, Setting, List, Fold, Expand,
   CaretBottom, ChatDotRound, Calendar, PriceTag,
-  Star, Message, Discount
+  Picture, Message, UserFilled
 } from '@element-plus/icons-vue';
 
 const route = useRoute();
 const router = useRouter();
 const userStore = useUserStore();
 
-// 侧边栏折叠状态
-const isCollapse = ref(false);
+const mobileMedia = window.matchMedia('(max-width: 768px)');
+const isMobile = ref(mobileMedia.matches);
+const desktopCollapsed = ref(false);
+const mobileNavOpen = ref(false);
+const mainContent = ref(null);
+const sidebarToggle = ref(null);
+const menuCollapsed = computed(() => !isMobile.value && desktopCollapsed.value);
+const sidebarExpanded = computed(() => isMobile.value ? mobileNavOpen.value : !desktopCollapsed.value);
+
 const toggleSidebar = () => {
-  isCollapse.value = !isCollapse.value;
+  if (isMobile.value) {
+    mobileNavOpen.value = !mobileNavOpen.value;
+  } else {
+    desktopCollapsed.value = !desktopCollapsed.value;
+  }
 };
 
-// 当前激活的菜单项
-const activeMenu = computed(() => {
-  return route.path;
+const closeMobileNav = () => {
+  if (!mobileNavOpen.value) return;
+  mobileNavOpen.value = false;
+  sidebarToggle.value?.focus();
+};
+
+const handleViewportChange = ({ matches }) => {
+  isMobile.value = matches;
+  closeMobileNav();
+};
+
+const handleEscape = (event) => {
+  if (event.key === 'Escape' && !event.defaultPrevented) closeMobileNav();
+};
+
+onMounted(() => {
+  mobileMedia.addEventListener('change', handleViewportChange);
+  window.addEventListener('keydown', handleEscape);
 });
+
+onUnmounted(() => {
+  mobileMedia.removeEventListener('change', handleViewportChange);
+  window.removeEventListener('keydown', handleEscape);
+});
+
+watch(() => route.path, () => {
+  closeMobileNav();
+  if (mainContent.value) mainContent.value.$el.scrollTop = 0;
+}, { flush: 'post' });
+
+const activeMenu = computed(() => route.meta.activeMenu || route.path);
 
 // 面包屑导航
 const breadcrumbs = computed(() => {
-  const { path, meta, matched } = route;
+  const { path, matched } = route;
   // 根据路由meta信息生成面包屑
   const result = [
     { path: '/dashboard', title: '首页' }
@@ -185,8 +224,10 @@ const breadcrumbs = computed(() => {
     matched.forEach((match) => {
       if (match.meta && match.meta.title && match.path !== '/') {
         // 避免重复添加相同的面包屑
-        const existing = result.find(item => item.path === match.path);
-        if (!existing) {
+        const last = result.at(-1);
+        if (last.title === match.meta.title) {
+          last.path = match.path;
+        } else {
           result.push({ path: match.path, title: match.meta.title });
         }
       }
@@ -207,53 +248,72 @@ const handleCommand = (command) => {
     
     // 跳转到登录页
     router.push('/login');
-  } else if (command === 'profile') {
-    // 跳转到个人信息页
-    ElMessage.info('个人信息功能开发中');
-  } else if (command === 'password') {
-    // 打开修改密码对话框
-    ElMessage.info('修改密码功能开发中');
   }
 };
 </script>
 
 <style scoped>
 .admin-layout {
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-rows: var(--header-height) minmax(0, 1fr);
   height: 100vh;
+  height: 100dvh;
   width: 100%;
   overflow: hidden;
 }
 
-.sidebar-container {
-  background-color: var(--sidebar-bg);
-  transition: width 0.28s;
-  height: 100%;
-  position: fixed;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  overflow: hidden;
-  z-index: 1001;
-  width: var(--sidebar-width);
+.admin-layout.is-collapsed {
+  grid-template-columns: var(--sidebar-collapsed-width) minmax(0, 1fr);
 }
 
-.sidebar-container.is-collapse {
-  width: var(--sidebar-collapsed-width);
+.sidebar-container {
+  grid-column: 1;
+  grid-row: 1 / 3;
+  background-color: var(--sidebar-bg);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sidebar-scroll {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #65758b transparent;
+}
+
+.sidebar-scroll :deep(.el-menu) {
+  border-right: none;
+  width: 100%;
+}
+
+.sidebar-scroll :deep(.el-menu-item:focus-visible),
+.sidebar-scroll :deep(.el-sub-menu__title:focus-visible) {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
 }
 
 .logo-container {
+  flex: 0 0 var(--header-height);
   height: var(--header-height);
-  padding: 10px 0;
+  padding: 10px;
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   background-color: #2b3649;
 }
 
 .logo {
   width: 32px;
   height: 32px;
-  margin-right: 12px;
+  flex-shrink: 0;
 }
 
 .logo-container h2 {
@@ -266,6 +326,9 @@ const handleCommand = (command) => {
 
 /* Header styles */
 .header {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
   background-color: var(--header-bg);
   box-shadow: 0 1px 4px rgba(0, 21, 41, 0.08);
   display: flex;
@@ -279,58 +342,138 @@ const handleCommand = (command) => {
 .header-left {
   display: flex;
   align-items: center;
+  min-width: 0;
+  flex: 1 1 auto;
+  gap: 12px;
 }
 
-.fold-icon {
+.header-left :deep(.el-breadcrumb) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  line-height: 1.6;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sidebar-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
   font-size: 20px;
   cursor: pointer;
-  margin-right: 20px;
+  border: 0;
+  padding: 0;
+  color: var(--text-primary);
+  background: transparent;
+  border-radius: 4px;
+}
+
+.sidebar-toggle:hover {
+  background: var(--bg-color);
+}
+
+.sidebar-toggle:focus-visible {
+  outline: 2px solid var(--primary-color);
 }
 
 .header-right {
   display: flex;
   align-items: center;
+  flex: 0 0 auto;
+  margin-left: 12px;
 }
 
 .avatar-container {
   display: flex;
   align-items: center;
+  min-height: 44px;
+  padding: 4px;
+  color: var(--text-regular);
+  border: 0;
+  background: transparent;
+  border-radius: 4px;
   cursor: pointer;
+}
+
+.avatar-container:focus-visible {
+  outline: 2px solid var(--primary-color);
 }
 
 .username {
   margin: 0 8px;
   color: var(--text-regular);
+  white-space: nowrap;
 }
 
 /* Main content area */
 .main-content {
-  padding: 0;
-  margin-left: var(--sidebar-width);
-  transition: margin-left 0.28s;
-  width: calc(100% - var(--sidebar-width));
-  overflow-x: hidden;
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
-.is-collapse ~ .el-container .main-content {
-  margin-left: var(--sidebar-collapsed-width);
-  width: calc(100% - var(--sidebar-collapsed-width));
+.main-content :deep(.el-table) {
+  container-type: inline-size;
+}
+
+/* 窄表格让操作列跟随水平滚动，避免固定列遮住数据。 */
+@container (max-width: 760px) {
+  .main-content :deep(.el-table tr > :is(.el-table-fixed-column--left, .el-table-fixed-column--right)) {
+    position: relative !important;
+    inset-inline: auto !important;
+    z-index: auto;
+  }
+
+  .main-content :deep(.el-table tr > :is(.el-table-fixed-column--left, .el-table-fixed-column--right)::before) {
+    display: none;
+  }
 }
 
 @media (max-width: 768px) {
-  .sidebar-container {
-    transform: translateX(-100%);
-    z-index: 1002;
+  .admin-layout,
+  .admin-layout.is-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--header-height) auto minmax(0, 1fr);
   }
 
-  .sidebar-container.is-collapse {
-    transform: translateX(0);
-    width: var(--sidebar-width);
+  .header {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .sidebar-container {
+    display: none;
+    grid-column: 1;
+    grid-row: 2;
+    height: min(45vh, 420px);
+    height: min(45dvh, 420px);
+  }
+
+  .sidebar-container.is-open {
+    display: flex;
   }
 
   .main-content {
-    margin-left: 0 !important;
-    width: 100% !important;
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .username {
+    display: none;
+  }
+
+  .header-left {
+    gap: 4px;
+  }
+
+  .logo-container {
+    display: none;
   }
 }
-</style> 
+</style>

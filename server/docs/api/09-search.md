@@ -34,15 +34,15 @@ GET /api/search
   "code": 0,
   "data": {
     "posts": {
-      "list": [...],
+      "list": [{ "id": "post-uuid", "title": "示例帖子" }],
       "total": 50
     },
     "users": {
-      "list": [...],
+      "list": [{ "id": "user-uuid", "nickname": "张三" }],
       "total": 10
     },
     "topics": {
-      "list": [...],
+      "list": [{ "id": "topic-uuid", "name": "校园活动" }],
       "total": 5
     }
   }
@@ -129,8 +129,7 @@ GET /api/search/users
         "username": "zhangsan",
         "nickname": "张三",
         "avatar": "/uploads/avatars/xxx.png",
-        "bio": "个人简介",
-        "follower_count": 100
+        "bio": "个人简介"
       }
     ],
     "pagination": {

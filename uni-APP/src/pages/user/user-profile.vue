@@ -60,52 +60,14 @@
 
           <!-- 用户信息区域 -->
           <view class="user-info-section">
-              <!-- 用户昵称和操作按钮行 -->
+              <!-- 用户昵称 -->
               <view class="nickname-action-row">
                 <view class="profile-nickname">{{ userInfo.nickname || userInfo.username }}</view>
-                <!-- 操作按钮 -->
-                <view class="inline-action-buttons" v-if="!userInfo.followStatus?.isCurrentUser">
-                  <button
-                    class="inline-follow-btn"
-                    :class="{ 'followed': currentFollowStatus }"
-                    @click="toggleFollow"
-                    :disabled="followLoading"
-                  >
-                    <text class="inline-btn-text">{{ followButtonText }}</text>
-                  </button>
-
-                  <button class="inline-message-btn" @click="sendMessage">
-                    <text class="inline-btn-text">私信</text>
-                  </button>
-                </view>
             </view>
 
-              <!-- 徽章和标签水平排列 -->
-              <view class="badges-tags-row" v-if="displayBadges.length > 0 || (userInfo.tags && userInfo.tags.length > 0)">
-                <!-- 认证徽章部分 -->
-                <view class="badges-section" v-if="displayBadges.length > 0">
-                  <view 
-                    v-for="badge in displayBadges" 
-                    :key="badge.id"
-                    class="certification-badge"
-                    @longpress="showBadgeDetails(badge)"
-                    @touchstart="onBadgeTouchStart"
-                    @touchend="onBadgeTouchEnd"
-                  >
-                    <view class="cert-icon" :style="{backgroundColor: badge.color}">
-                      <image class="cert-icon-svg" src="/static/images/badge-icon.svg" mode="aspectFit"></image>
-                </view>
-                    <text class="cert-name">{{ badge.name }}</text>
-                </view>
-                </view>
-
-                <!-- 占位符（如果没有徽章但有标签） -->
-                <view class="badges-section" v-else-if="userInfo.tags && userInfo.tags.length > 0">
-                  <!-- 空的徽章占位 -->
-                </view>
-
+              <view class="tags-row" v-if="userInfo.tags && userInfo.tags.length > 0">
                 <!-- 个人标签部分 -->
-                <view class="tags-section" v-if="userInfo.tags && userInfo.tags.length > 0">
+                <view class="tags-section">
                   <view class="tags-container-inline">
                     <view 
                       v-for="(tag, index) in displayedTags" 
@@ -132,8 +94,6 @@
                   <text class="profile-userid-text">ID: {{ shortUserId }}</text>
             </view>
                 <view class="profile-stats-text">
-                  <text class="stat-item" @tap="goToFollowList('following')">{{ formatNumber(userInfo.stats?.followingCount || userInfo.stats?.followCount || userInfo.followingCount || 0) }} 关注</text>
-                  <text class="stat-item" @tap="goToFollowList('followers')">{{ formatNumber(userInfo.stats?.fansCount || userInfo.stats?.followersCount || userInfo.followersCount || 0) }} 粉丝</text>
                   <text class="stat-item">{{ formatNumber(userInfo.stats?.likeCount || userInfo.likeCount || 0) }} 获赞</text>
           </view>
         </view>
@@ -158,7 +118,6 @@
         
 
 
-        <!-- 徽章已改为认证标识方式显示在用户名后 -->
       
 
           </view>
@@ -270,30 +229,6 @@
       </view>
     </scroll-view>
     
-    <!-- 徽章详情弹窗遮罩层 -->
-    <view class="badge-modal-mask" v-if="showBadgeDetail" @tap="closeBadgeDetail">
-      <view class="badge-detail-modal" @tap.stop>
-        <view class="badge-detail-header">
-          <view class="badge-large-icon" :style="{backgroundColor: selectedBadge?.color}">
-            <image class="badge-large-icon-svg" src="/static/images/badge-icon.svg" mode="aspectFit"></image>
-          </view>
-          <text class="badge-large-name">{{ selectedBadge?.name }}</text>
-          <view class="badge-rarity-tag" :class="selectedBadge?.rarity">
-            {{ getRarityName(selectedBadge?.rarity) }}
-          </view>
-        </view>
-        <view class="badge-detail-content">
-          <text class="badge-description">{{ selectedBadge?.description || '暂无描述' }}</text>
-          <view class="badge-grant-info" v-if="selectedBadge?.grantedAt">
-            <text class="grant-time">获得时间：{{ formatTime(selectedBadge.grantedAt) }}</text>
-          </view>
-        </view>
-        <view class="badge-detail-footer">
-          <button class="close-btn" @tap="closeBadgeDetail">确定</button>
-        </view>
-      </view>
-    </view>
-    
     <!-- 标签详情弹窗遮罩层 -->
     <view class="tag-modal-mask" v-if="showTagPopup" @tap="closeTagDetail">
       <view class="tag-detail-modal" :style="tagModalStyle" @tap.stop>
@@ -394,7 +329,6 @@ import PostCard from '@/components/post/PostCard.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 import api from '@/api'
 import { ensureAbsoluteUrl } from '@/utils/url'
-import { useFollowStore } from '@/stores/followStore'
 
 export default {
   name: 'UserProfile',
@@ -408,10 +342,6 @@ export default {
       scrollViewHeight: 0,
       userId: '',
       userInfo: {},
-      followStore: null, // Pinia store引用
-      userBadges: [], // 用户徽章数据
-      selectedBadge: null, // 当前选中的徽章（用于详情弹窗）
-      showBadgeDetail: false, // 是否显示徽章详情弹窗
       selectedTag: null, // 当前选中的标签
       showTagPopup: false, // 是否显示标签详情弹窗
       tagModalStyle: {}, // 标签弹窗样式（用于动画）
@@ -434,7 +364,6 @@ export default {
       loadedTabs: new Set(['post']), // 记录已加载的标签，默认加载帖子标签
       loading: true,
       loadingMore: false,
-      followLoading: false,
       pageSize: 10,
       // 触摸滑动相关
       touchStartX: 0,
@@ -446,42 +375,8 @@ export default {
     }
   },
   computed: {
-    followButtonIcon() {
-      // 完全使用 API 返回的状态
-      const isFollowing = this.userInfo.followStatus?.isFollowed || false
-      const isMutualFollow = this.userInfo.followStatus?.isMutualFollow
-      
-      if (isFollowing) {
-        // 检查是否互相关注（从 userInfo 获取）
-        return isMutualFollow ? 'icon-heart-fill' : 'icon-user-minus'
-      }
-      return 'icon-user-plus'
-    },
-    followButtonText() {
-      // 完全使用 API 返回的状态
-      const isFollowing = this.userInfo.followStatus?.isFollowed || false
-      const isMutualFollow = this.userInfo.followStatus?.isMutualFollow
-      
-      if (isFollowing) {
-        // 检查是否互相关注（从 userInfo 获取）
-        return isMutualFollow ? '互相关注' : '已关注'
-      }
-      return '关注'
-    },
     
-    // 获取当前关注状态（用于样式绑定）
-    currentFollowStatus() {
-      // 完全使用 API 返回的状态
-      return this.userInfo.followStatus?.isFollowed || false
-    },
     
-    // 显示的徽章（最多3个）
-    displayBadges() {
-      if (!this.userBadges.length) {
-        return [];
-      }
-      return this.userBadges.slice(0, 3); // 最多显示3个认证徽章
-    },
     
     safeAvatarUrl() {
       if (!this.userInfo.avatar) {
@@ -529,7 +424,6 @@ export default {
   onLoad(options) {
     this.userId = options.id
     // 初始化Pinia store
-    this.followStore = useFollowStore()
     this.initPage()
   },
   onReady() {
@@ -559,8 +453,6 @@ export default {
         if (response.code === 0) {
           this.userInfo = response.data
           
-          // 加载用户徽章
-          this.loadUserBadges()
         } else {
           uni.showToast({
             title: response.msg || '获取用户信息失败',
@@ -576,62 +468,10 @@ export default {
       }
     },
     
-    // 加载用户徽章
-    async loadUserBadges() {
-      if (!this.userId) {
-        return
-      }
-      
-      try {
-        const response = await api.badge.getUserBadges(this.userId, {
-          includeHidden: false, // 只显示可见的徽章
-          type: 'achievement' // 只显示成就类型的徽章
-        })
-
-        if (response.success && response.data) {
-          this.userBadges = response.data.map(userBadge => {
-            return {
-              id: userBadge.id,
-              name: userBadge.badge.name,
-              description: userBadge.badge.description,
-              color: userBadge.badge.color,
-              rarity: userBadge.badge.rarity,
-              type: userBadge.badge.type,
-              grantedAt: userBadge.granted_at,
-              displayOrder: userBadge.display_order,
-              badge: userBadge.badge
-            }
-          })
-
-
-        }
-      } catch (error) {
-        console.error('获取用户徽章失败:', error)
-      }
-    },
     
-    // 显示徽章详情
-    showBadgeDetails(badge) {
-
-      this.selectedBadge = badge
-      this.showBadgeDetail = true
-    },
     
-    // 关闭徽章详情弹窗
-    closeBadgeDetail() {
-      this.showBadgeDetail = false
-      this.selectedBadge = null
-    },
 
-    // 徽章触摸开始
-    onBadgeTouchStart() {
-      // 这里可以添加触摸反馈，比如轻微的动画
-    },
     
-    // 徽章触摸结束
-    onBadgeTouchEnd() {
-      // 这里可以添加触摸结束的处理
-    },
     
     // 显示标签详情（带放大动画）
     showTagDetail(tag, event) {
@@ -766,42 +606,8 @@ export default {
       return opacity === 1 ? '#667eea' : `rgba(102, 126, 234, ${opacity})`;
     },
     
-    // 获取稀有度样式类
-    getRarityClass(rarity) {
-      return `rarity-${rarity}`
-    },
     
-    // 获取稀有度名称
-    getRarityName(rarity) {
-      const names = {
-        common: '普通',
-        rare: '稀有',
-        epic: '史诗',
-        legendary: '传奇'
-      }
-      return names[rarity] || '未知'
-    },
     
-    // 格式化时间
-    formatTime(time) {
-      if (!time) return ''
-      
-      const now = new Date().getTime()
-      const diff = now - new Date(time).getTime()
-      
-      if (diff < 60 * 1000) {
-        return '刚刚'
-      } else if (diff < 60 * 60 * 1000) {
-        return Math.floor(diff / (60 * 1000)) + '分钟前'
-      } else if (diff < 24 * 60 * 60 * 1000) {
-        return Math.floor(diff / (60 * 60 * 1000)) + '小时前'
-      } else if (diff < 30 * 24 * 60 * 60 * 1000) {
-        return Math.floor(diff / (24 * 60 * 60 * 1000)) + '天前'
-      } else {
-        const date = new Date(time)
-        return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`
-      }
-    },
 
     // 格式化学校信息
     formatSchoolInfo(school, department) {
@@ -928,109 +734,7 @@ export default {
       })
     },
     
-    async toggleFollow() {
-      if (this.followLoading) return
-      
-      // 保存原始状态，供回滚使用
-      const originalIsFollowed = this.userInfo.followStatus?.isFollowed || false
-      const originalIsMutual = this.userInfo.followStatus?.isMutualFollow || false
-      
-      try {
-        this.followLoading = true
-        
-        // 乐观更新：立即更新前端状态
-        if (!this.userInfo.followStatus) {
-          this.userInfo.followStatus = {}
-        }
-        
-        this.userInfo.followStatus.isFollowed = !originalIsFollowed
-        
-        // 更新互相关注状态：只有在取消关注时才需要更新
-        if (originalIsFollowed && originalIsMutual) {
-          // 如果当前是互相关注，取消关注后就不再是互相关注
-          this.userInfo.followStatus.isMutualFollow = false
-        }
-        
-        // 更新粉丝数
-        if (!this.userInfo.stats) {
-          this.userInfo.stats = {}
-        }
-        if (originalIsFollowed) {
-          this.userInfo.stats.fansCount = Math.max(0, (this.userInfo.stats.fansCount || 0) - 1)
-        } else {
-          this.userInfo.stats.fansCount = (this.userInfo.stats.fansCount || 0) + 1
-        }
-        
-        // 调用API进行关注操作
-        let response
-        if (originalIsFollowed) {
-          response = await api.follow.unfollow(this.userId)
-        } else {
-          response = await api.follow.follow(this.userId)
-        }
-        
-        if (response && (response.success || response.code === 0)) {
-          uni.showToast({
-            title: originalIsFollowed ? '取消关注成功' : '关注成功',
-            icon: 'success'
-          })
-          
-          // 延迟1秒后重新获取用户信息，确保后端数据已写入
-          setTimeout(async () => {
-            await this.loadUserProfile()
-          }, 1000)
-        } else {
-          // API失败，回滚乐观更新
-          this.userInfo.followStatus.isFollowed = originalIsFollowed
-          // 回滚互相关注状态
-          if (originalIsFollowed && originalIsMutual) {
-            this.userInfo.followStatus.isMutualFollow = true
-          }
-          
-          if (originalIsFollowed) {
-            this.userInfo.stats.fansCount = (this.userInfo.stats.fansCount || 0) + 1
-          } else {
-            this.userInfo.stats.fansCount = Math.max(0, (this.userInfo.stats.fansCount || 0) - 1)
-          }
-          
-          uni.showToast({
-            title: response?.message || response?.msg || '操作失败',
-            icon: 'none'
-          })
-        }
-      } catch (error) {
-        console.error('关注操作失败:', error)
-        
-        // 发生异常，回滚乐观更新到原始状态
-        this.userInfo.followStatus.isFollowed = originalIsFollowed
-        
-        // 回滚互相关注状态
-        if (originalIsFollowed && originalIsMutual) {
-          this.userInfo.followStatus.isMutualFollow = true
-        }
-        
-        // 回滚粉丝数
-        if (originalIsFollowed) {
-          this.userInfo.stats.fansCount = (this.userInfo.stats.fansCount || 0) + 1
-        } else {
-          this.userInfo.stats.fansCount = Math.max(0, (this.userInfo.stats.fansCount || 0) - 1)
-        }
-        
-        uni.showToast({
-          title: '操作失败',
-          icon: 'none'
-        })
-      } finally {
-        this.followLoading = false
-      }
-    },
     
-    sendMessage() {
-
-      uni.navigateTo({
-        url: `/pages/message/chat?userId=${this.userId}&nickname=${encodeURIComponent(this.userInfo.nickname || '')}&username=${encodeURIComponent(this.userInfo.username || '')}&avatar=${encodeURIComponent(this.userInfo.avatar || '')}`
-      });
-    },
     
     switchTab(tab) {
       if (this.currentTab === tab) return
@@ -1181,14 +885,6 @@ export default {
         });
     },
     
-    showFollowList(type) {
-      // 使用共用的follow页面处理关注/粉丝列表
-      if (type === 'following' || type === 'followers') {
-        uni.navigateTo({
-          url: `/pages/profile/follow?type=${type}&userId=${this.userId}`
-        });
-      }
-    },
     
     formatJoinDate(dateString) {
       if (!dateString) return ''
@@ -1209,12 +905,6 @@ export default {
       return num.toString()
     },
 
-    goToFollowList(type) {
-      // 根据类型跳转到关注/粉丝列表页
-      uni.navigateTo({
-        url: `/pages/profile/follow?type=${type}&userId=${this.userId}`
-      });
-    },
     
     // 标签页点击切换处理
     handleTabClick(tab) {
@@ -1595,7 +1285,7 @@ export default {
     box-sizing: border-box;
   }
 
-  /* 昵称和操作按钮行 */
+  /* 昵称 */
   .nickname-action-row {
     display: flex;
     flex-direction: row;
@@ -1616,104 +1306,24 @@ export default {
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-    max-width: calc(100% - 150rpx); /* 为右侧按钮留出空间 */
+    min-width: 0;
   }
 
-  /* 行内操作按钮 */
-  .inline-action-buttons {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    gap: 12rpx;
-    flex-shrink: 0;
-    margin-right: 16rpx; /* 更靠近右边 */
-    /* 整体抗锯齿优化 */
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    transform: translateZ(0);
-  }
 
-  .inline-follow-btn,
-  .inline-message-btn {
-    height: 60rpx;
-    border-radius: 30rpx;
-    border: none;
-    padding: 0 24rpx;
-    font-size: 24rpx;
-      display: flex;
-    align-items: center;
-    justify-content: center;
-    line-height: 1;
-    /* 基础抗锯齿优化 */
-    box-sizing: border-box;
-    outline: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
-    appearance: none;
-    
-    .inline-btn-text {
-      color: #ffffff;
-      font-weight: 500;
-      text-shadow: 0 1rpx 3rpx rgba(0, 0, 0, 0.3);
-      line-height: 1;
-        display: flex;
-        align-items: center;
-      height: 100%;
-      /* 文字抗锯齿 */
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-    }
 
-    &:active {
-      transform: scale(0.95) translateZ(0);
-    }
-  }
 
-  .inline-follow-btn {
-    background: rgba(255, 255, 255, 0.2);
-    backdrop-filter: blur(10rpx);
-    border: 1rpx solid rgba(255, 255, 255, 0.4);
-    /* 按钮宽度变化时的平滑过渡 */
-    transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-    /* 抗锯齿优化 */
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    transform: translateZ(0);
-    will-change: transform;
-  }
 
-  .inline-message-btn {
-    background: rgba(255, 255, 255, 0.2);
-    backdrop-filter: blur(10rpx);
-    border: 1rpx solid rgba(255, 255, 255, 0.4);
-    /* 抗锯齿优化 */
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    transform: translateZ(0);
-    will-change: transform;
-  }
-
-  /* 徽章和标签水平排列行 */
-  .badges-tags-row {
+  /* 个人标签排列 */
+  .tags-row {
     display: flex !important;
     flex-direction: row !important;
-    justify-content: space-between !important;
+    justify-content: flex-start !important;
     align-items: center !important;
     margin-bottom: 20rpx !important;
     flex-wrap: nowrap !important;
     width: 100% !important;
   }
 
-  /* 徽章部分 */
-  .badges-section {
-    display: flex !important;
-    flex-direction: row !important;
-    justify-content: flex-start !important;
-    align-items: center !important;
-    flex-wrap: wrap !important;
-    gap: 12rpx !important;
-    flex-shrink: 0 !important;
-  }
 
   /* 标签部分 */
   .tags-section {
@@ -1724,52 +1334,9 @@ export default {
     flex-shrink: 0 !important;
   }
 
-  /* 认证徽章样式 */
-  .certification-badge {
-    @include flex(row, flex-start, center);
-    background: rgba(255, 255, 255, 0.15);
-    border-radius: 20rpx;
-    padding: 6rpx 12rpx;
-    margin-right: 12rpx;
-    margin-bottom: 8rpx;
-    backdrop-filter: blur(10rpx);
-    border: 1rpx solid rgba(255, 255, 255, 0.2);
-    box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.3);
-    transition: all 0.2s ease;
 
-        &:active {
-      transform: scale(0.95);
-      box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.3);
-    }
-  }
 
-  .cert-icon {
-    width: 32rpx;
-    height: 32rpx;
-    border-radius: 50%;
-    @include flex(row, center, center);
-    margin-right: 8rpx;
-    /* 背景色通过内联样式动态设置，移除硬编码 */
-    box-shadow: 0 2rpx 8rpx rgba(0, 0, 0, 0.2);
-  }
 
-  .cert-icon-svg {
-    width: 18rpx;
-    height: 18rpx;
-    flex-shrink: 0; /* 防止压缩 */
-    /* 确保SVG在所有设备上正常显示 */
-    opacity: 1;
-    visibility: visible;
-            display: block;
-  }
-
-  .cert-name {
-    font-size: 24rpx;
-    color: rgba(255, 255, 255, 0.95);
-    font-weight: 500;
-    letter-spacing: 0.5rpx;
-    text-shadow: 0 1rpx 4rpx rgba(0, 0, 0, 0.6);
-  }
 
   /* 个人标签样式（融入用户信息区） */
   .profile-user-tags {
@@ -2367,62 +1934,8 @@ export default {
       .nickname-action-row {
         .profile-nickname {
         font-size: 36rpx;
-          max-width: calc(100% - 120rpx); /* 小屏幕为按钮留更少空间 */
         }
 
-        .inline-action-buttons {
-          gap: 8rpx;
-          margin-right: 12rpx; /* 小屏幕也更靠近右边 */
-          /* 小屏幕整体抗锯齿优化 */
-          -webkit-font-smoothing: antialiased;
-          -moz-osx-font-smoothing: grayscale;
-          transform: translateZ(0);
-
-          .inline-follow-btn,
-          .inline-message-btn {
-            height: 50rpx;
-            padding: 0 18rpx;
-          font-size: 22rpx;
-            border-radius: 25rpx;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            line-height: 1;
-            /* 小屏幕基础抗锯齿优化 */
-            box-sizing: border-box;
-            outline: none;
-            -webkit-appearance: none;
-            -moz-appearance: none;
-            appearance: none;
-            
-            .inline-btn-text {
-              line-height: 1;
-              display: flex;
-              align-items: center;
-              height: 100%;
-              /* 小屏幕文字抗锯齿 */
-              -webkit-font-smoothing: antialiased;
-              -moz-osx-font-smoothing: grayscale;
-            }
-          }
-          
-          .inline-follow-btn {
-            transition: all 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-            /* 小屏幕抗锯齿优化 */
-            -webkit-font-smoothing: antialiased;
-            -moz-osx-font-smoothing: grayscale;
-            transform: translateZ(0);
-            will-change: transform;
-          }
-          
-          .inline-message-btn {
-            /* 小屏幕抗锯齿优化 */
-            -webkit-font-smoothing: antialiased;
-            -moz-osx-font-smoothing: grayscale;
-            transform: translateZ(0);
-            will-change: transform;
-          }
-        }
       }
 
       .user-bio-area .bio-text {
@@ -2503,76 +2016,11 @@ export default {
   }
 }
 
-/* 认证徽章样式 - 与个人页面完全一致 */
-.certification-badge {
-  @include flex(row, flex-start, center);
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 20rpx;
-  padding: 6rpx 12rpx;
-  margin-right: 12rpx;
-  margin-bottom: 8rpx;
-  border: 1rpx solid rgba(255, 255, 255, 0.2);
-  transition: all 0.3s ease;
-  
-  &:active {
-    transform: scale(0.95);
-    background: rgba(255, 255, 255, 0.25);
-  }
-}
 
-.cert-icon {
-  width: 32rpx;
-  height: 32rpx;
-  border-radius: 50%;
-  @include flex(row, center, center);
-  margin-right: 8rpx;
-  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.2);
-}
 
-.cert-icon-svg {
-  width: 24rpx;
-  height: 24rpx;
-  flex-shrink: 0; /* 防止压缩 */
-  /* 确保SVG在所有设备上正常显示 */
-  opacity: 1;
-  visibility: visible;
-  display: block;
-}
 
-.cert-name {
-  font-size: 22rpx;
-  color: rgba(255, 255, 255, 0.95);
-  font-weight: 500;
-  text-shadow: 0 1rpx 3rpx rgba(0, 0, 0, 0.5);
-  max-width: 120rpx;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
-/* 徽章详情弹窗 */
-.badge-modal-mask {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  @include flex(row, center, center);
-  z-index: 9999;
-  animation: fadeIn 0.3s ease-out;
-}
 
-.badge-detail-modal {
-  width: 600rpx;
-  background: white;
-  border-radius: 30rpx;
-  padding: 40rpx;
-  text-align: center;
-  animation: modalSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 20rpx 60rpx rgba(0, 0, 0, 0.3);
-  /* backdrop-filter: blur(20rpx); 模糊效果已移除 */
-}
 
 @keyframes fadeIn {
   from {
@@ -2594,80 +2042,19 @@ export default {
   }
 }
 
-.badge-detail-header {
-  margin-bottom: 30rpx;
-}
 
-.badge-large-icon {
-  width: 140rpx;
-  height: 140rpx;
-  border-radius: 50%;
-  @include flex(row, center, center);
-  margin: 0 auto 20rpx;
-  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.15);
-}
 
-.badge-large-icon-svg {
-  width: 80rpx;
-  height: 80rpx;
-}
 
-.badge-large-name {
-  font-size: 36rpx;
-  font-weight: 600;
-  color: #333;
-  display: block;
-  margin-bottom: 10rpx;
-}
 
-.badge-rarity-tag {
-  display: inline-block;
-  padding: 6rpx 16rpx;
-  border-radius: 12rpx;
-  font-size: 22rpx;
-  color: white;
-  font-weight: 500;
-  
-  &.common {
-    background: #95a5a6;
-  }
-  
-  &.rare {
-    background: #3498db;
-  }
-  
-  &.epic {
-    background: #9b59b6;
-  }
-  
-  &.legendary {
-    background: linear-gradient(45deg, #f1c40f, #f39c12);
-  }
-}
 
-.badge-detail-content {
-  margin: 30rpx 0;
-}
 
-.badge-description {
-  font-size: 28rpx;
-  color: #666;
-  line-height: 1.6;
-  margin-bottom: 20rpx;
-}
 
-.badge-grant-info {
-  margin-top: 20rpx;
-}
 
 .grant-time {
   font-size: 24rpx;
   color: #999;
 }
 
-.badge-detail-footer {
-  margin-top: 30rpx;
-}
 
 .close-btn {
   width: 200rpx;

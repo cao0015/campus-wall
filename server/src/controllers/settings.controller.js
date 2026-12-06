@@ -27,19 +27,7 @@ class SettingsController {
       }
       
       // 获取用户设置，如果没有则返回默认设置
-      const settings = user.settings || {
-        privacy: {
-          anonymousMode: false,
-          allowSearch: true,
-          showLocation: false,
-          allowFollow: true,
-          allowComment: true,
-          allowMessage: true,
-          favoriteVisible: false,
-          followListVisible: true,
-          fansListVisible: true
-        }
-      };
+      const settings = user.settings;
       
       res.status(StatusCodes.OK).json(
         ResponseUtil.success(settings, '获取设置成功')
@@ -71,19 +59,7 @@ class SettingsController {
       }
       
       // 获取当前设置或初始化
-      let currentSettings = user.settings || {
-        privacy: {
-          anonymousMode: false,
-          allowSearch: true,
-          showLocation: false,
-          allowFollow: true,
-          allowComment: true,
-          allowMessage: true,
-          favoriteVisible: false,
-          followListVisible: true,
-          fansListVisible: true
-        }
-      };
+      const currentSettings = user.settings;
       
       // 合并隐私设置
       if (privacy) {

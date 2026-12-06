@@ -45,7 +45,7 @@ Content-Type: application/json
 ```json
 {
   "username": "admin",
-  "password": "admin123"
+  "password": "<管理员密码>"
 }
 ```
 
@@ -223,7 +223,7 @@ Content-Type: application/json
 
 ```json
 {
-  "oldPassword": "admin123",
+  "oldPassword": "<管理员密码>",
   "newPassword": "newPassword456"
 }
 ```

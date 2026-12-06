@@ -220,6 +220,7 @@ import { Plus } from '@element-plus/icons-vue';
 import { formatDate } from '@/utils/format';
 import API from '@/utils/api';
 import { useUserStore } from '@/stores/user';
+import { API_BASE_URL } from '@/config';
 
 export default {
   name: 'BannerManagement',
@@ -229,7 +230,7 @@ export default {
   setup() {
     const userStore = useUserStore();
     // 基础API URL
-    const baseApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:12349/api';
+    const baseApiUrl = API_BASE_URL;
     
     // 自定义通知状态
     const notification = reactive({
@@ -847,4 +848,4 @@ export default {
   color: #606266;
   margin-top: 5px;
 }
-</style> 
+</style>

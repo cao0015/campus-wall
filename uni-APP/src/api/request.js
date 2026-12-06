@@ -12,11 +12,9 @@ let BASE_URL;
 const initBaseUrl = () => {
   // 初始化服务器地址
 
-  // 优先使用用户自定义服务器
-  const userServer = appConfig.getUserServer();
-  if (userServer) {
-    BASE_URL = userServer;
-    console.log('使用用户自定义服务器地址:', BASE_URL);
+  const configuredServer = appConfig.getConfiguredServer();
+  if (configuredServer) {
+    BASE_URL = configuredServer;
     return;
   }
   
@@ -222,6 +220,7 @@ const responseInterceptor = (response) => {
       
       // 清除token
       uni.removeStorageSync('token');
+      uni.$emit('userSessionExpired');
       
       // 跳转到登录页
       setTimeout(() => {

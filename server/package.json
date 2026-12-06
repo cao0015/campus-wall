@@ -8,6 +8,7 @@
     "dev": "nodemon src/server.js",
     "lint": "eslint src/",
     "test": "jest",
+    "init-db": "node scripts/init-database.js",
     "seed-data": "node scripts/seed-data.js",
     "backup-db": "node scripts/backup-database.js",
     "force-restore": "node scripts/force-restore.js",

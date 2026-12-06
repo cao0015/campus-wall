@@ -154,6 +154,17 @@ body {
   background-color: var(--bg-color);
 }
 
+.el-overlay-dialog .el-dialog {
+  max-width: calc(100% - 24px);
+}
+
+@media (max-width: 768px) {
+  .pagination-container {
+    overflow-x: auto;
+    justify-content: safe center !important;
+  }
+}
+
 #app {
   width: 100%;
   height: 100vh;

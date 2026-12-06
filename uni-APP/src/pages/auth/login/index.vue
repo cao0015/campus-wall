@@ -151,17 +151,6 @@ export default {
               icon: 'success'
             });
 
-            // 尝试连接WebSocket
-            if (this.$ws) {
-              this.$ws.connect(res.data.token)
-                .then(() => {
-
-                })
-                .catch(err => {
-                  console.error('WebSocket连接失败:', err);
-                });
-            }
-
             // 返回上一页或跳转到首页
             setTimeout(() => {
               const pages = getCurrentPages();

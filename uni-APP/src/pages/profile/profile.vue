@@ -34,31 +34,12 @@
             <!-- 用户昵称 -->
             <view class="profile-nickname">{{ userInfo.nickname || '游客' }}</view>
             
-            <!-- 认证徽章标识 -->
-            <view class="profile-badges-row" v-if="displayBadges.length > 0">
-              <view 
-                v-for="badge in displayBadges" 
-                :key="badge.id"
-                class="certification-badge"
-                @longpress="showBadgeDetails(badge)"
-                @touchstart="onBadgeTouchStart"
-                @touchend="onBadgeTouchEnd"
-              >
-                <view class="cert-icon" :style="{backgroundColor: badge.color}">
-                  <image class="cert-icon-svg" src="/static/images/badge-icon.svg" mode="aspectFit"></image>
-                </view>
-                <text class="cert-name">{{ badge.name }}</text>
-              </view>
-            </view>
-
             <!-- 用户ID和统计信息 -->
             <view class="profile-userid-stats-row">
               <view class="profile-userid-container" @tap="copyUserId">
                 <text class="profile-userid-text">ID: {{ shortUserId }}</text>
               </view>
               <view class="profile-stats-text">
-                <text class="stat-item" @tap="goToFollowList('following')">{{ formatNumber(userInfo.followingCount || 0) }} 关注</text>
-                <text class="stat-item" @tap="goToFollowList('followers')">{{ formatNumber(userInfo.followersCount || 0) }} 粉丝</text>
                 <text class="stat-item">{{ formatNumber(userInfo.likeCount || 0) }} 获赞</text>
               </view>
             </view>
@@ -284,30 +265,6 @@
       </view>
     </view>
     
-    <!-- 徽章详情弹窗遮罩层 -->
-    <view class="badge-modal-mask" v-if="showBadgeDetail" @tap="closeBadgeDetail">
-      <view class="badge-detail-modal" @tap.stop>
-        <view class="badge-detail-header">
-          <view class="badge-large-icon" :style="{backgroundColor: selectedBadge?.color}">
-            <image class="badge-large-icon-svg" src="/static/images/badge-icon.svg" mode="aspectFit"></image>
-          </view>
-          <text class="badge-large-name">{{ selectedBadge?.name }}</text>
-          <view class="badge-rarity-tag" :class="selectedBadge?.rarity">
-            {{ getRarityName(selectedBadge?.rarity) }}
-          </view>
-        </view>
-        <view class="badge-detail-content">
-          <text class="badge-description">{{ selectedBadge?.description || '暂无描述' }}</text>
-          <view class="badge-grant-info" v-if="selectedBadge?.grantedAt">
-            <text class="grant-time">获得时间：{{ formatTime(selectedBadge.grantedAt) }}</text>
-          </view>
-        </view>
-        <view class="badge-detail-footer">
-          <button class="close-btn" @tap="closeBadgeDetail">确定</button>
-        </view>
-      </view>
-    </view>
-    
     <!-- 完整标签列表弹窗 -->
     <view class="all-tags-modal-mask" v-if="showAllTagsPopup" @tap="closeAllTagsPopup">
       <view class="all-tags-modal" @tap.stop>
@@ -397,14 +354,8 @@ export default {
         postCount: 0,
         likeCount: 0,
         favoriteCount: 0,
-        followingCount: 0,
-        followersCount: 0,
         tags: []
       },
-      userAchievements: [], // 保持兼容性
-      userBadges: [], // 用户徽章数据
-      selectedBadge: null, // 当前选中的徽章（用于详情弹窗）
-      showBadgeDetail: false, // 是否显示徽章详情弹窗
       selectedTag: null, // 当前选中的标签
       showTagPopup: false, // 是否显示标签详情弹窗
       tagModalStyle: {}, // 标签弹窗样式（用于动画）
@@ -460,13 +411,6 @@ export default {
       return this.userInfo?.userId || '';
     },
     
-    // 显示的徽章（最多3个）
-    displayBadges() {
-      if (!this.userInfo.isLogin || !this.userBadges.length) {
-        return [];
-      }
-      return this.userBadges.slice(0, 3); // 最多显示3个认证徽章
-    },
     
     // 显示的标签（固定显示2个）
     displayedTags() {
@@ -569,8 +513,6 @@ export default {
           postCount: 0,
           likeCount: 0,
           favoriteCount: 0,
-          followingCount: 0,
-          followersCount: 0,
           tags: []
         };
         return;
@@ -594,8 +536,6 @@ export default {
         postCount: stats.postCount || 0,
         likeCount: stats.likeCount || 0,
         favoriteCount: stats.favoriteCount || 0,
-        followingCount: stats.followCount || 0,
-        followersCount: stats.fansCount || 0,
         tags: userData.tags || []
       };
 
@@ -604,70 +544,12 @@ export default {
         this.userInfo.avatar = '/static/images/common/default-avatar.png';
       }
 
-      // 登录态下才加载徽章
-      this.loadUserBadges();
     },
     
-    // 加载用户徽章
-    loadUserBadges() {
-      if (!this.userInfo.isLogin || !this.userInfo.userId) {
-        return;
-      }
-      
-      api.badge.getUserBadges(this.userInfo.userId, {
-        includeHidden: false, // 只显示可见的徽章
-        type: 'achievement' // 只显示成就类型的徽章
-      }).then(res => {
-
-        if (res.success && res.data) {
-          this.userBadges = res.data.map(userBadge => {
-            return {
-              id: userBadge.id,
-              name: userBadge.badge.name,
-              description: userBadge.badge.description,
-              color: userBadge.badge.color,
-              rarity: userBadge.badge.rarity,
-              type: userBadge.badge.type,
-              grantedAt: userBadge.granted_at,
-              displayOrder: userBadge.display_order,
-              badge: userBadge.badge
-            };
-          });
-          
-          // 更新现有的userAchievements以保持兼容性
-          this.userAchievements = this.userBadges.map(badge => ({
-            name: badge.name,
-            description: badge.description
-          }));
-
-        }
-      }).catch(err => {
-        console.error('获取用户徽章失败:', err);
-      });
-    },
     
-    // 显示徽章详情
-    showBadgeDetails(badge) {
-
-      this.selectedBadge = badge;
-      this.showBadgeDetail = true;
-    },
     
-    // 关闭徽章详情弹窗
-    closeBadgeDetail() {
-      this.showBadgeDetail = false;
-      this.selectedBadge = null;
-    },
     
-    // 徽章触摸开始
-    onBadgeTouchStart() {
-      // 这里可以添加触摸反馈，比如轻微的动画
-    },
     
-    // 徽章触摸结束
-    onBadgeTouchEnd() {
-      // 这里可以添加触摸结束的处理
-    },
     
     // 切换用户ID显示
     toggleUserId() {
@@ -844,21 +726,7 @@ export default {
     },
     
     
-    // 获取稀有度样式类
-    getRarityClass(rarity) {
-      return `rarity-${rarity}`;
-    },
     
-    // 获取稀有度名称
-    getRarityName(rarity) {
-      const names = {
-        common: '普通',
-        rare: '稀有',
-        epic: '史诗',
-        legendary: '传奇'
-      };
-      return names[rarity] || '未知';
-    },
     
     // 点击头像处理
     handleAvatarClick() {
@@ -919,20 +787,6 @@ export default {
       }
     },
 
-    // 跳转到关注/粉丝列表
-    goToFollowList(type) {
-      if (!this.userInfo.isLogin) {
-        uni.showToast({
-          title: '请先登录',
-          icon: 'none'
-        });
-        return;
-      }
-
-      uni.navigateTo({
-        url: `/pages/profile/follow?type=${type}&userId=${this.userInfo.userId}`
-      });
-    },
     
     // 滑动切换处理
     handleSwiperChange(e) {
@@ -1195,27 +1049,6 @@ export default {
       this.loadLikes();
     },
 
-    // 工具方法
-    formatTime(time) {
-      // 将时间戳格式化为友好的时间显示
-      if (!time) return '';
-
-      const now = new Date().getTime();
-      const diff = now - new Date(time).getTime();
-
-      if (diff < 60 * 1000) {
-        return '刚刚';
-      } else if (diff < 60 * 60 * 1000) {
-        return Math.floor(diff / (60 * 1000)) + '分钟前';
-      } else if (diff < 24 * 60 * 60 * 1000) {
-        return Math.floor(diff / (60 * 60 * 1000)) + '小时前';
-      } else if (diff < 30 * 24 * 60 * 60 * 1000) {
-        return Math.floor(diff / (24 * 60 * 60 * 1000)) + '天前';
-      } else {
-        const date = new Date(time);
-        return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
-      }
-    },
 
     // 格式化数字显示
     formatNumber(num) {
@@ -1257,12 +1090,6 @@ export default {
       });
     },
     
-    // 发现用户
-    discoverUsers() {
-      uni.navigateTo({
-        url: '/pages/user/discover'
-      });
-    },
 
     // 处理收藏点击
     handleFavoriteClick(post) {
@@ -1386,23 +1213,6 @@ export default {
       });
     },
     
-    // 关注/取消关注用户
-    toggleFollow(user) {
-      if (!this.isLogin) {
-        uni.navigateTo({
-          url: '/pages/auth/login/index'
-        });
-        return;
-      }
-      
-      user.isFollowed = !user.isFollowed;
-      
-      // 模拟API请求
-      uni.showToast({
-        title: user.isFollowed ? '已关注' : '已取消关注',
-        icon: 'none'
-      });
-    },
     
     // 保留原有方法以保持兼容性
     changeTab(tab) {
@@ -1701,56 +1511,10 @@ export default {
   max-width: calc(100% - 30rpx); /* 调整最大宽度以适应左边距 */
 }
 
-/* 徽章行样式 */
-.profile-badges-row {
-  @include flex(row, flex-start, center);
-  flex-wrap: wrap;
-  gap: 12rpx;
-  margin-bottom: 20rpx;
-}
 
-/* 认证徽章样式 */
-.certification-badge {
-  @include flex(row, flex-start, center);
-  background: rgba(255, 255, 255, 0.15);
-  /* backdrop-filter: blur(10rpx); 模糊效果已移除 */
-  border-radius: 20rpx;
-  padding: 6rpx 12rpx;
-  margin-right: 12rpx;
-  margin-bottom: 8rpx;
-  border: 1rpx solid rgba(255, 255, 255, 0.2);
-  transition: all 0.3s ease;
-  
-  &:active {
-    transform: scale(0.95);
-    background: rgba(255, 255, 255, 0.25);
-  }
-}
 
-.cert-icon {
-  width: 32rpx;
-  height: 32rpx;
-  border-radius: 50%;
-  @include flex(row, center, center);
-  margin-right: 8rpx;
-  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.2);
-}
 
-.cert-icon-svg {
-  width: 24rpx;
-  height: 24rpx;
-}
 
-.cert-name {
-  font-size: 22rpx;
-  color: rgba(255, 255, 255, 0.95);
-  font-weight: 500;
-  text-shadow: 0 1rpx 3rpx rgba(0, 0, 0, 0.5);
-  max-width: 120rpx;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* 用户ID和统计信息行 */
 .profile-userid-stats-row {
@@ -1999,133 +1763,8 @@ export default {
   }
 }
 
-/* 旧徽章样式已删除，使用认证标识样式 */
 
 /* 删除section相关样式 */
-
-/* 删除achievements相关样式 */
-
-.achievement-item {
-  @include flex(column, center, center);
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.7) 100%);
-  border-radius: 25rpx;
-  padding: 20rpx;
-  margin-right: 25rpx;
-  width: 130rpx;
-  box-shadow: 0 10rpx 30rpx rgba(0, 0, 0, 0.1);
-  /* backdrop-filter: blur(10rpx); 模糊效果已移除 */
-  border: 1rpx solid rgba(255, 255, 255, 0.2);
-  animation: achievementFadeIn 0.6s ease-out;
-  animation-fill-mode: both;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  position: relative;
-
-  &:active {
-    transform: scale(0.95);
-  }
-  
-  /* 稀有度发光效果 */
-  &.rarity-rare {
-    box-shadow: 0 10rpx 30rpx rgba(70, 130, 180, 0.3);
-  }
-  
-  &.rarity-epic {
-    box-shadow: 0 10rpx 30rpx rgba(138, 43, 226, 0.3);
-  }
-  
-  &.rarity-legendary {
-    box-shadow: 0 10rpx 30rpx rgba(255, 215, 0, 0.4);
-    animation: achievementFadeIn 0.6s ease-out, legendaryGlow 2s ease-in-out infinite alternate;
-  }
-}
-
-@keyframes achievementFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(30rpx) scale(0.8);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes legendaryGlow {
-  from {
-    box-shadow: 0 10rpx 30rpx rgba(255, 215, 0, 0.4);
-  }
-  to {
-    box-shadow: 0 15rpx 40rpx rgba(255, 215, 0, 0.6);
-  }
-}
-
-.badge-icon-container {
-  position: relative;
-  margin-bottom: 12rpx;
-}
-
-.badge-icon {
-  width: 80rpx;
-  height: 80rpx;
-  border-radius: 50%;
-  @include flex(row, center, center);
-  box-shadow: 0 4rpx 12rpx rgba(0, 0, 0, 0.15);
-}
-
-.badge-icon-text {
-  font-size: 36rpx;
-  color: white;
-  text-shadow: 0 2rpx 4rpx rgba(0, 0, 0, 0.3);
-}
-
-.rarity-indicator {
-  position: absolute;
-  top: -4rpx;
-  right: -4rpx;
-  width: 20rpx;
-  height: 20rpx;
-  border-radius: 50%;
-  border: 2rpx solid white;
-  
-  &.common {
-    background: #95a5a6;
-  }
-  
-  &.rare {
-    background: #3498db;
-  }
-  
-  &.epic {
-    background: #9b59b6;
-  }
-  
-  &.legendary {
-    background: linear-gradient(45deg, #f1c40f, #f39c12);
-    animation: legendaryPulse 1.5s ease-in-out infinite;
-  }
-}
-
-@keyframes legendaryPulse {
-  0%, 100% {
-    transform: scale(1);
-  }
-  50% {
-    transform: scale(1.2);
-  }
-}
-
-.achievement-name {
-  font-size: 24rpx;
-  color: #2d3748;
-  text-align: center;
-  line-height: 1.4;
-  height: 36rpx;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
-}
 
 /* 用户信息区域的标签 */
 .profile-user-tags {
@@ -2614,29 +2253,7 @@ export default {
   margin-bottom: 40rpx;
 }
 
-/* 徽章详情弹窗 */
-.badge-modal-mask {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  @include flex(row, center, center);
-  z-index: 9999;
-  animation: fadeIn 0.3s ease-out;
-}
 
-.badge-detail-modal {
-  width: 600rpx;
-  background: white;
-  border-radius: 30rpx;
-  padding: 40rpx;
-  text-align: center;
-  animation: modalSlideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 20rpx 60rpx rgba(0, 0, 0, 0.3);
-  /* backdrop-filter: blur(20rpx); 模糊效果已移除 */
-}
 
 @keyframes fadeIn {
   from {
@@ -2658,80 +2275,19 @@ export default {
   }
 }
 
-.badge-detail-header {
-  margin-bottom: 30rpx;
-}
 
-.badge-large-icon {
-  width: 140rpx;
-  height: 140rpx;
-  border-radius: 50%;
-  @include flex(row, center, center);
-  margin: 0 auto 20rpx;
-  box-shadow: 0 8rpx 24rpx rgba(0, 0, 0, 0.15);
-}
 
-.badge-large-icon-svg {
-  width: 80rpx;
-  height: 80rpx;
-}
 
-.badge-large-name {
-  font-size: 36rpx;
-  font-weight: 600;
-  color: #333;
-  display: block;
-  margin-bottom: 10rpx;
-}
 
-.badge-rarity-tag {
-  display: inline-block;
-  padding: 6rpx 16rpx;
-  border-radius: 12rpx;
-  font-size: 22rpx;
-  color: white;
-  font-weight: 500;
-  
-  &.common {
-    background: #95a5a6;
-  }
-  
-  &.rare {
-    background: #3498db;
-  }
-  
-  &.epic {
-    background: #9b59b6;
-  }
-  
-  &.legendary {
-    background: linear-gradient(45deg, #f1c40f, #f39c12);
-  }
-}
 
-.badge-detail-content {
-  margin: 30rpx 0;
-}
 
-.badge-description {
-  font-size: 28rpx;
-  color: #666;
-  line-height: 1.6;
-  margin-bottom: 20rpx;
-}
 
-.badge-grant-info {
-  margin-top: 20rpx;
-}
 
 .grant-time {
   font-size: 24rpx;
   color: #999;
 }
 
-.badge-detail-footer {
-  margin-top: 30rpx;
-}
 
 .close-btn {
   width: 200rpx;
@@ -2947,4 +2503,4 @@ export default {
     transform: translateY(0);
   }
 }
-</style> 
+</style>
