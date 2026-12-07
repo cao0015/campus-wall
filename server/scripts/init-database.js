@@ -16,7 +16,7 @@ async function initDatabase() {
   await sequelize.sync();
   await sequelize.transaction(async (transaction) => {
     const existing = await User.findOne({ where: { username }, paranoid: false, transaction });
-    if (existing && (existing.role !== 'admin' || existing.deleted_at || existing.is_disabled)) {
+    if (existing && (existing.role !== 'admin' || existing.isSoftDeleted() || existing.is_disabled)) {
       throw new Error('The requested administrator username is already in use. Choose another one.');
     }
 

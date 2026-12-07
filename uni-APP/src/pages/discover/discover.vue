@@ -6,6 +6,7 @@
       :post="post"
       compact
       :show-more-actions="false"
+      native-share
       @like="toggleLike('post', post)"
       @favorite="toggleFavorite(post)"
       @comment="openComments(post)"
@@ -49,8 +50,7 @@ export default {
       failedPage: 0,
       request: null,
       viewerToken: null,
-      pendingActions: new Set(),
-      sharedPost: null
+      pendingActions: new Set()
     };
   },
   onLoad() {
@@ -76,8 +76,9 @@ export default {
       this.loadPosts(this.page + 1);
     }
   },
-  onShareAppMessage() {
-    const post = this.sharedPost;
+  onShareAppMessage(event) {
+    const postId = event?.from === 'button' && event.target?.dataset?.postId;
+    const post = postId && this.posts.find(item => String(item.id) === String(postId));
     return post
       ? { title: post.title || '校园墙帖子', path: `/pages/post/detail?id=${post.id}` }
       : { title: '校园墙', path: '/pages/discover/discover' };
@@ -174,7 +175,6 @@ export default {
       }
     },
     sharePost(post) {
-      this.sharedPost = post;
       // #ifdef H5
       const url = new URL(`/pages/post/detail?id=${post.id}`, window.location.origin);
       uni.setClipboardData({ data: url.href });

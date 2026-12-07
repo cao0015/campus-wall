@@ -107,7 +107,19 @@
         <text :class="['post-card__count', post.isFavorited ? 'active' : '']">{{ post.favoriteCount || post.favorite_count || 0 }}</text>
       </view>
 
-      <view class="post-card__action" @tap.stop="onShareClick">
+      <!-- #ifdef MP-WEIXIN -->
+      <button
+        v-if="useNativeShare"
+        class="post-card__action post-card__share-button"
+        open-type="share"
+        :data-post-id="post.id"
+        @tap.stop
+      >
+        <app-icon name="share" color="#666"></app-icon>
+        <text class="post-card__count">分享</text>
+      </button>
+      <!-- #endif -->
+      <view v-if="!useNativeShare" class="post-card__action" @tap.stop="onShareClick">
         <app-icon name="share" color="#666"></app-icon>
         <text class="post-card__count">分享</text>
       </view>
@@ -146,6 +158,10 @@ export default {
     showMoreActions: {
       type: Boolean,
       default: true
+    },
+    nativeShare: {
+      type: Boolean,
+      default: false
     }
   },
   
@@ -156,6 +172,14 @@ export default {
   },
 
   computed: {
+    useNativeShare() {
+      // #ifdef MP-WEIXIN
+      return this.nativeShare;
+      // #endif
+      // #ifndef MP-WEIXIN
+      return false;
+      // #endif
+    },
     formatTime() {
       return formatTimeAgo(this.post.createTime || Date.now());
     },
@@ -363,7 +387,7 @@ export default {
 
     // 处理用户点击
     handleUserClick(user) {
-      if (!user || !user.id) return;
+      if (!user || !user.id || user.id === 'anonymous') return;
       this.$emit('userClick', user);
     },
 
@@ -836,6 +860,18 @@ export default {
     &.active {
       color: $primary-color;
       font-weight: 500;
+    }
+  }
+
+  &__share-button {
+    margin: 0;
+    width: auto;
+    border: 0;
+    background-color: transparent;
+    line-height: normal;
+
+    &::after {
+      border: 0;
     }
   }
 }

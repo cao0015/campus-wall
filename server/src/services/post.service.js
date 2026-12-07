@@ -419,8 +419,28 @@ class PostService {
         commentRepository.countByPostIds(postIds),
       ]);
 
+      const commentIds = Object.values(hotCommentsMap).flatMap(comments =>
+        comments.map(comment => comment.id)
+      );
+      const commentLikes = currentUserId && commentIds.length
+        ? await commentRepository.getLikeStatesForUser(currentUserId, commentIds)
+        : {};
+
       for (const post of postList) {
-        post.dataValues.hot_comments = hotCommentsMap[post.id] || [];
+        post.dataValues.hot_comments = (hotCommentsMap[post.id] || []).map(comment => {
+          const preview = comment.toJSON();
+          preview.is_liked = Boolean(commentLikes[comment.id]);
+          if (preview.is_anonymous && preview.user_id !== currentUserId) {
+            preview.user_id = null;
+            preview.author = {
+              id: 'anonymous',
+              username: '匿名用户',
+              nickname: '匿名用户',
+              avatar: null
+            };
+          }
+          return preview;
+        });
         post.dataValues.total_comments = commentCountsMap[post.id] || 0;
         this.processAnonymousPost(post, currentUserId);
       }
